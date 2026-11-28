@@ -98,3 +98,12 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
 - **AI wording** (explain.paraphrase): local Ollama model rewords the template; shown only if validate() passes,
   else template kept. App checkbox in "explain a decision". Setup: install Ollama, `ollama pull llama3.2:1b`.
 - Tests: tests/test_diversion.py, tests/test_irc_keepleft_ai.py.
+
+## 14. Cartoon view (optional, 28 Nov 2026)
+- ghat/anim.py + one marked block in app.py ("cartoon view") after the result metrics; toggle "Show the cartoon view".
+- Side view of the hill: cartoon car / two-wheeler / truck / bus / ambulance move uphill (left->right) and downhill,
+  pull into green pull-out bays, queue at the entrances, and turn off onto "other route" when diverted.
+- Bubbles: warning sent, I will give way, close call, stuck / deadlock, COLLISION, take other route, wait at entrance.
+- Play / pause, speed 1-60x, time slider, zoom (whole road / 2 km / 600 m), follow the action, drag to pan.
+- Works for any run (preset, own vehicles, random traffic). Read-only: tests/test_anim.py checks results are unchanged.
+- To remove: delete ghat/anim.py, the marked block, the cartoon.attach() lines in run_one and the import.

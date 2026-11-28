@@ -23,6 +23,7 @@ import streamlit.components.v1 as components
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from ghat import anim as cartoon  # noqa: E402  (cartoon view, optional)
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import MODES, VTYPES, Sim, SimParams  # noqa: E402
 from ghat.alerts import _name as veh_name, alerts as make_alerts, driver_warnings, stats as make_stats  # noqa: E402
@@ -141,6 +142,10 @@ def run_one(road, po, hp, mode, priority, rsu, schedule, duration, rate, seed, m
     p = SimParams(mode=mode, priority=priority, seed=seed, duration_s=float(duration),
                   arrival_rate_vph=float(rate), rsu_s=tuple(rsu), who_yields=who, **(wx or {}))
     sim = Sim(road, po, p, schedule=schedule)
+    try:
+        cartoon.attach(sim)          # cartoon view: records positions once a second; results are unchanged
+    except Exception:
+        pass
     veh, meet, summ = sim.run()
     return sim, veh, meet, summ
 
@@ -600,6 +605,23 @@ if res and res["road"] == name:
                    f"wait includes the {sim.p.detour_s / 60:g} min longer route (assumed).")
     if summ["vehicles_done"] + summ.get("diverted", 0) < len(veh):
         st.caption("Some vehicles had not reached the end when the time ran out. Raise Duration in the sidebar.")
+
+    # >>> cartoon view (optional). To remove: delete this block, the cartoon.attach() lines in run_one,
+    #     the "from ghat import anim as cartoon" import and ghat/anim.py. Nothing else depends on it.
+    st.markdown("#### Cartoon view: watch this run")
+    if st.toggle("Show the cartoon view", value=True, key="cartoon_on"):
+        try:
+            if getattr(sim, "anim", None):
+                components.html(cartoon.html(cartoon.payload(sim, veh, meet, hairpins=hp, rsu=tuple(sim.p.rsu_s)), 580),
+                                height=580)
+                st.caption("Side view of the hill (height exaggerated): uphill traffic starts on the left. Press Play; "
+                           "zoom in to follow the vehicles. Bubbles show warnings, who gives way, stand-offs, collisions "
+                           "and diversions to the other route.")
+            else:
+                st.caption("Press Run again to see the cartoon view of this run.")
+        except Exception as e_:  # never let the cartoon view break the page
+            st.caption(f"Cartoon view not available for this run ({str(e_)[:150]}).")
+    # <<< cartoon view
 
     # ---- statistics, warnings and the action to take
     S = make_stats(meet, veh)
