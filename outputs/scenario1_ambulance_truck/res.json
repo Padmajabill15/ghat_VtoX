@@ -1,0 +1,272 @@
+{
+ "rsu": [
+  515,
+  2012,
+  3332,
+  4028,
+  4548,
+  4712,
+  4840,
+  4990,
+  5398,
+  5832,
+  6190,
+  6470,
+  6642,
+  6808
+ ],
+ "ud": 1,
+ "no_warning_200": {
+  "mode": "no_warning",
+  "min_warn": 200,
+  "summ": {
+   "mode": "no_warning",
+   "vehicles_done": 2,
+   "meetings": 1,
+   "near_misses": 1,
+   "collisions": 1,
+   "deadlocks": 0,
+   "mean_wait_s": 371.5,
+   "blind_meeting_share": 1.0
+  },
+  "stats": {
+   "vehicles": 2,
+   "meetings": 1,
+   "collisions": 1,
+   "vehicles_collided": 2,
+   "near_misses": 1,
+   "warned_meetings": 0,
+   "collisions_warned": 0,
+   "collisions_unwarned": 1,
+   "mean_warning_lead_s": null,
+   "deadlock_warnings": 0,
+   "deadlocks": 0
+  },
+  "alerts": [
+   {
+    "t": 826.0,
+    "level": 3,
+    "kind": "collision",
+    "headline": "COLLISION at km 2.92",
+    "action": "NO VEHICLE SHOULD MOVE until the road is cleared.",
+    "detail": "truck #0 (uphill) and ambulance #1 (downhill) collided. Neither driver had been warned before contact."
+   }
+  ],
+  "warnings": []
+ },
+ "cautious_200": {
+  "mode": "cautious",
+  "min_warn": 200,
+  "summ": {
+   "mode": "cautious",
+   "vehicles_done": 2,
+   "meetings": 1,
+   "near_misses": 0,
+   "collisions": 0,
+   "deadlocks": 0,
+   "mean_wait_s": 755.0,
+   "blind_meeting_share": 1.0
+  },
+  "stats": {
+   "vehicles": 2,
+   "meetings": 1,
+   "collisions": 0,
+   "vehicles_collided": 0,
+   "near_misses": 0,
+   "warned_meetings": 0,
+   "collisions_warned": 0,
+   "collisions_unwarned": 0,
+   "mean_warning_lead_s": null,
+   "deadlock_warnings": 0,
+   "deadlocks": 0
+  },
+  "alerts": [],
+  "warnings": []
+ },
+ "v2v_no_rsu_200": {
+  "mode": "v2v_no_rsu",
+  "min_warn": 200,
+  "summ": {
+   "mode": "v2v_no_rsu",
+   "vehicles_done": 2,
+   "meetings": 1,
+   "near_misses": 0,
+   "collisions": 0,
+   "deadlocks": 0,
+   "mean_wait_s": 367.0,
+   "blind_meeting_share": 1.0
+  },
+  "stats": {
+   "vehicles": 2,
+   "meetings": 1,
+   "collisions": 0,
+   "vehicles_collided": 0,
+   "near_misses": 0,
+   "warned_meetings": 1,
+   "collisions_warned": 0,
+   "collisions_unwarned": 0,
+   "mean_warning_lead_s": null,
+   "deadlock_warnings": 0,
+   "deadlocks": 0
+  },
+  "alerts": [],
+  "warnings": [
+   {
+    "t": 811.0,
+    "t_end": 825.7111989528171,
+    "gap_m": 197.72271584605187,
+    "ttc_s": 14.711198952817046,
+    "headline": "COLLISION MAY OCCUR IN 198 m",
+    "message": "Warning to truck #0 (uphill) and ambulance #1 (downhill): the vehicles are 198 m apart, closing at 48 km/h. About 15 s to contact.",
+    "action": "truck #0 (uphill) should get into the pull-out; the other vehicle slows down.",
+    "outcome": "Outcome: avoided safely.",
+    "blind": true,
+    "too_late": false
+   }
+  ]
+ },
+ "v2v_rsu_200": {
+  "mode": "v2v_rsu",
+  "min_warn": 200,
+  "summ": {
+   "mode": "v2v_rsu",
+   "vehicles_done": 2,
+   "meetings": 1,
+   "near_misses": 0,
+   "collisions": 0,
+   "deadlocks": 0,
+   "mean_wait_s": 367.0,
+   "blind_meeting_share": 1.0
+  },
+  "stats": {
+   "vehicles": 2,
+   "meetings": 1,
+   "collisions": 0,
+   "vehicles_collided": 0,
+   "near_misses": 0,
+   "warned_meetings": 1,
+   "collisions_warned": 0,
+   "collisions_unwarned": 0,
+   "mean_warning_lead_s": null,
+   "deadlock_warnings": 0,
+   "deadlocks": 0
+  },
+  "alerts": [],
+  "warnings": [
+   {
+    "t": 811.0,
+    "t_end": 825.7111989528171,
+    "gap_m": 197.72271584605187,
+    "ttc_s": 14.711198952817046,
+    "headline": "COLLISION MAY OCCUR IN 198 m",
+    "message": "Warning to truck #0 (uphill) and ambulance #1 (downhill): the vehicles are 198 m apart, closing at 48 km/h. About 15 s to contact.",
+    "action": "truck #0 (uphill) should get into the pull-out; the other vehicle slows down.",
+    "outcome": "Outcome: avoided safely.",
+    "blind": true,
+    "too_late": false
+   }
+  ]
+ },
+ "v2v_rsu_0": {
+  "mode": "v2v_rsu",
+  "min_warn": 0,
+  "summ": {
+   "mode": "v2v_rsu",
+   "vehicles_done": 2,
+   "meetings": 1,
+   "near_misses": 1,
+   "collisions": 1,
+   "deadlocks": 0,
+   "mean_wait_s": 371.5,
+   "blind_meeting_share": 1.0
+  },
+  "stats": {
+   "vehicles": 2,
+   "meetings": 1,
+   "collisions": 1,
+   "vehicles_collided": 2,
+   "near_misses": 1,
+   "warned_meetings": 1,
+   "collisions_warned": 1,
+   "collisions_unwarned": 0,
+   "mean_warning_lead_s": 2.5,
+   "deadlock_warnings": 0,
+   "deadlocks": 0
+  },
+  "alerts": [
+   {
+    "t": 826.0,
+    "level": 3,
+    "kind": "collision",
+    "headline": "COLLISION at km 2.92",
+    "action": "NO VEHICLE SHOULD MOVE until the road is cleared.",
+    "detail": "truck #0 (uphill) and ambulance #1 (downhill) collided. Both drivers were warned 2 s before contact, but could not stop in time."
+   }
+  ],
+  "warnings": [
+   {
+    "t": 823.5,
+    "t_end": 826.1455906998025,
+    "gap_m": 33.244616388397844,
+    "ttc_s": 2.645590699802485,
+    "headline": "COLLISION MAY OCCUR IN 33 m",
+    "message": "Warning to truck #0 (uphill) and ambulance #1 (downhill): the vehicles are 33 m apart, closing at 45 km/h. About 3 s to contact. Too late to stop in time: the two vehicles together need about 42 m.",
+    "action": "truck #0 (uphill) should get into the pull-out; the other vehicle slows down.",
+    "outcome": "Outcome: the vehicles still collided.",
+    "blind": true,
+    "too_late": true
+   }
+  ]
+ },
+ "v2v_no_rsu_0": {
+  "mode": "v2v_no_rsu",
+  "min_warn": 0,
+  "summ": {
+   "mode": "v2v_no_rsu",
+   "vehicles_done": 2,
+   "meetings": 1,
+   "near_misses": 1,
+   "collisions": 1,
+   "deadlocks": 0,
+   "mean_wait_s": 371.5,
+   "blind_meeting_share": 1.0
+  },
+  "stats": {
+   "vehicles": 2,
+   "meetings": 1,
+   "collisions": 1,
+   "vehicles_collided": 2,
+   "near_misses": 1,
+   "warned_meetings": 1,
+   "collisions_warned": 1,
+   "collisions_unwarned": 0,
+   "mean_warning_lead_s": 2.5,
+   "deadlock_warnings": 0,
+   "deadlocks": 0
+  },
+  "alerts": [
+   {
+    "t": 826.0,
+    "level": 3,
+    "kind": "collision",
+    "headline": "COLLISION at km 2.92",
+    "action": "NO VEHICLE SHOULD MOVE until the road is cleared.",
+    "detail": "truck #0 (uphill) and ambulance #1 (downhill) collided. Both drivers were warned 2 s before contact, but could not stop in time."
+   }
+  ],
+  "warnings": [
+   {
+    "t": 823.5,
+    "t_end": 826.1455906998025,
+    "gap_m": 33.244616388397844,
+    "ttc_s": 2.645590699802485,
+    "headline": "COLLISION MAY OCCUR IN 33 m",
+    "message": "Warning to truck #0 (uphill) and ambulance #1 (downhill): the vehicles are 33 m apart, closing at 45 km/h. About 3 s to contact. Too late to stop in time: the two vehicles together need about 42 m.",
+    "action": "truck #0 (uphill) should get into the pull-out; the other vehicle slows down.",
+    "outcome": "Outcome: the vehicles still collided.",
+    "blind": true,
+    "too_late": true
+   }
+  ]
+ }
+}

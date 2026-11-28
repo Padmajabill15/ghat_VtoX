@@ -1,0 +1,58 @@
+{
+  "road": "devimane",
+  "synthetic": false,
+  "length_km": 11.42,
+  "hairpins": 4,
+  "blind_stretches": 42,
+  "blind_length_m": 6670.0,
+  "blind_share_pct": 58.4,
+  "has_elevation": true,
+  "assumptions": {
+    "spacing_m": 5.0,
+    "xy_smooth_sigma_m": 6.0,
+    "z_smooth_sigma_m": 25.0,
+    "curvature_half_window": 2,
+    "design_speed_kmh": 30.0,
+    "reaction_time_s": 2.5,
+    "friction": 0.38,
+    "eye_height_m": 1.2,
+    "object_height_m": 1.2,
+    "setback_m": 3.0,
+    "max_range_m": 250.0,
+    "use_vertical": true,
+    "hairpin_max_radius_m": 45.0,
+    "hairpin_min_turn_deg": 120.0
+  },
+  "sensitivity_to_setback": [
+    {
+      "setback_m": 2.0,
+      "blind_length_m": 7875.0,
+      "blind_share_pct": 69.0,
+      "stretches": 49
+    },
+    {
+      "setback_m": 3.0,
+      "blind_length_m": 6670.0,
+      "blind_share_pct": 58.4,
+      "stretches": 42
+    },
+    {
+      "setback_m": 5.0,
+      "blind_length_m": 5155.0,
+      "blind_share_pct": 45.1,
+      "stretches": 44
+    },
+    {
+      "setback_m": 8.0,
+      "blind_length_m": 3770.0,
+      "blind_share_pct": 33.0,
+      "stretches": 48
+    }
+  ],
+  "caveats": [
+    "Setback (hillside distance) is assumed, not measured.",
+    "Elevation comes from a coarse terrain model; crest results are tentative.",
+    "Reaction time and friction are textbook defaults; check against IRC:52 tables.",
+    "The first and last ~250 m of a stretch have unknown visibility beyond the ends."
+  ]
+}

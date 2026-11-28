@@ -1,0 +1,7 @@
+,mean,mean,mean,mean,mean,mean,mean,se,se,se,se,se,se,se
+,vehicles_done,meetings,collisions,near_misses,deadlocks,mean_wait_s,blind_meeting_share,vehicles_done,meetings,collisions,near_misses,deadlocks,mean_wait_s,blind_meeting_share
+mode,,,,,,,,,,,,,,
+no_warning,7.0,44.7,2.0,11.8,8.7,445.5,0.93,0.73,6.54,0.45,2.34,1.09,90.53,0.02
+cautious,5.8,51.2,1.8,6.7,9.9,685.26,0.87,0.76,5.89,0.36,0.82,1.44,128.56,0.03
+v2v_no_rsu,6.9,43.3,2.4,12.2,8.3,434.96,0.95,0.66,6.42,0.5,2.36,1.32,83.94,0.01
+v2v_rsu,7.2,46.6,0.6,3.2,8.5,408.0,0.94,0.77,6.07,0.27,0.98,0.86,72.29,0.01

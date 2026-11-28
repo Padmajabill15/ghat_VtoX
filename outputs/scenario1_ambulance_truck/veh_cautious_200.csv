@@ -1,0 +1,3 @@
+vid,vtype,dir,uphill,t_arrive,t_enter,t_exit,state,wait_s
+0,truck,1,True,0.0,0.0,3183.5,done,880.3809998985043
+1,ambulance,-1,False,60.0,60.0,1833.5,done,629.6383973030709

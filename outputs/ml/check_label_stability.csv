@@ -1,0 +1,10 @@
+road,seed,a_vid,b_vid,t_s,label_orig,cost_A_ahead_orig,cost_A_behind_orig,cost_B_ahead_orig,cost_B_behind_orig,label_r1001,cost_A_ahead_r1001,cost_A_behind_r1001,cost_B_ahead_r1001,cost_B_behind_r1001,label_r1002,cost_A_ahead_r1002,cost_A_behind_r1002,cost_B_ahead_r1002,cost_B_behind_r1002,label_r1003,cost_A_ahead_r1003,cost_A_behind_r1003,cost_B_ahead_r1003,cost_B_behind_r1003,label
+devimane,73,2,8,1039.5,A_behind,,3862.873,,4980.538,A_behind,,5235.891,,6442.243,A_behind,,3780.629,,6024.218,A_behind,,5014.421,,5590.609,A_behind
+devimane,70,1,26,1902.0,B_behind,8852.837,,,8791.192,B_behind,8681.245,,,8619.6,B_behind,8637.367,,,8575.722,B_behind,8460.636,,,8398.991,B_behind
+devimane,18,13,0,1099.0,B_behind,,987.189,,986.116,B_behind,,987.37,,986.297,B_behind,,987.74,,986.667,B_behind,,987.429,,986.356,B_behind
+agumbe,30,17,41,3451.0,B_behind,,11414.836,,11106.273,B_behind,,11413.571,,11105.007,B_behind,,11413.571,,11105.007,B_behind,,11413.562,,11104.998,B_behind
+agumbe,80,33,0,2016.5,B_behind,,24476.035,,21760.87,B_behind,,23918.477,,23353.854,B_behind,,23811.571,,22402.523,B_behind,,23806.22,,22487.795,B_behind
+agumbe,5,41,11,2713.5,B_ahead,,,17844.581,18226.621,B_ahead,,,17635.741,18017.781,B_ahead,,,17500.549,17882.589,B_ahead,,,17735.087,18117.126,B_ahead
+charmadi,8,0,14,1697.0,A_behind,,4136.243,,4187.08,A_behind,,4119.685,,4170.523,A_behind,,4196.857,,4247.695,A_behind,,4065.502,,4116.34,A_behind
+charmadi,44,27,0,2879.5,B_behind,,8167.134,,7820.662,B_behind,,8206.027,,7646.573,B_behind,,8030.298,,7773.544,B_behind,,8194.927,,7787.359,B_behind
+charmadi,25,3,2,1223.5,A_behind,,1200.211,,1214.871,A_behind,,1200.202,,1214.862,A_behind,,1199.964,,1214.624,A_behind,,1200.011,,1214.671,A_behind

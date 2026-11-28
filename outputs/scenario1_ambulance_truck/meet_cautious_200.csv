@@ -1,0 +1,2 @@
+a,b,t,s_m,blind,gap_m,stop_sum_m,near_miss,collision,types,squeeze,yielder,t_decide,deadlock,warned_before,t_contact,t_deadlock_warn,t_deadlock,closing_mps
+0,1,923.5,3268.2647540900416,True,115.91537016688153,18.300781487049026,False,False,ambulance/truck,False,0,939.5,False,False,,,,6.1848936091485385

@@ -1,0 +1,14 @@
+{
+  "name": "charmadi_probe",
+  "synthetic": false,
+  "elevation_source": "opentopodata-srtm90m",
+  "osm_credit": "Road data (c) OpenStreetMap contributors, ODbL",
+  "query": {
+    "name": "charmadi_probe",
+    "start": "13.0591,75.4298",
+    "end": "13.1211,75.5251",
+    "dist": 9000.0,
+    "elev_step": 30
+  },
+  "downloaded": "2026-10-19T14:49:03"
+}

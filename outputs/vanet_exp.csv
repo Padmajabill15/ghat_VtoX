@@ -1,0 +1,111 @@
+exp,label,seed,vehicles,meetings,collisions,near_misses,deadlocks,warned,warn_gap_mean,secs
+E1 RSU layouts,no warning,1,29,120,3,12,36,0,,4.6
+E1 RSU layouts,no warning,2,43,156,6,18,77,0,,6.2
+E1 RSU layouts,no warning,3,37,183,4,24,52,0,,4.8
+E1 RSU layouts,no warning,4,35,159,1,20,53,0,,4.9
+E1 RSU layouts,no warning,5,42,252,5,32,88,0,,7.0
+E1 RSU layouts,no warning,6,44,237,6,47,43,0,,6.2
+E1 RSU layouts,cautious drivers,1,29,109,1,4,32,0,,4.6
+E1 RSU layouts,cautious drivers,2,43,163,1,13,76,0,,5.8
+E1 RSU layouts,cautious drivers,3,37,173,5,20,43,0,,5.5
+E1 RSU layouts,cautious drivers,4,35,162,1,13,47,0,,5.2
+E1 RSU layouts,cautious drivers,5,42,251,5,27,74,0,,7.1
+E1 RSU layouts,cautious drivers,6,44,237,3,21,39,0,,6.7
+E1 RSU layouts,V2V only,1,29,126,3,15,38,126,47.28438592821778,5.7
+E1 RSU layouts,V2V only,2,43,152,6,18,66,152,41.3944799162956,7.3
+E1 RSU layouts,V2V only,3,37,185,6,27,54,185,42.01333315790879,7.0
+E1 RSU layouts,V2V only,4,35,168,2,21,61,168,47.98506215070123,6.8
+E1 RSU layouts,V2V only,5,42,257,6,39,79,257,49.88320773716003,9.9
+E1 RSU layouts,V2V only,6,44,215,7,31,48,215,44.878729975440685,9.9
+E1 RSU layouts,V2V + RSU (hairpins),1,29,113,1,6,39,113,304.3010690829395,5.8
+E1 RSU layouts,V2V + RSU (hairpins),2,43,208,3,6,74,208,268.1704516240753,7.4
+E1 RSU layouts,V2V + RSU (hairpins),3,37,180,0,7,50,180,258.7642770398359,7.5
+E1 RSU layouts,V2V + RSU (hairpins),4,35,164,0,2,46,164,251.36264426565447,7.2
+E1 RSU layouts,V2V + RSU (hairpins),5,42,266,2,8,89,266,164.89156396743084,9.1
+E1 RSU layouts,V2V + RSU (hairpins),6,44,268,2,6,55,268,301.16031453697514,8.4
+E1 RSU layouts,V2V + RSU (every_500m),1,29,124,0,0,36,124,298.9435425549349,5.5
+E1 RSU layouts,V2V + RSU (every_500m),2,43,209,0,0,73,209,279.0782854122464,7.2
+E1 RSU layouts,V2V + RSU (every_500m),3,37,199,0,0,59,199,305.3791458105052,7.5
+E1 RSU layouts,V2V + RSU (every_500m),4,35,162,0,0,46,162,325.973920561974,6.4
+E1 RSU layouts,V2V + RSU (every_500m),5,42,275,0,0,77,275,308.6814350311893,9.1
+E1 RSU layouts,V2V + RSU (every_500m),6,44,273,0,0,53,273,343.8985945138929,8.4
+E1 RSU layouts,V2V + RSU (every_250m),1,29,128,0,0,40,128,394.36681662361934,5.9
+E1 RSU layouts,V2V + RSU (every_250m),2,43,204,0,0,67,204,361.30876643244574,7.3
+E1 RSU layouts,V2V + RSU (every_250m),3,37,191,0,0,58,191,435.5633956321329,6.4
+E1 RSU layouts,V2V + RSU (every_250m),4,35,185,0,0,53,185,408.8140547087251,6.0
+E1 RSU layouts,V2V + RSU (every_250m),5,42,260,0,0,70,260,398.76467670344374,8.2
+E1 RSU layouts,V2V + RSU (every_250m),6,44,262,0,0,46,262,431.2597051970006,7.7
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V only,1,29,123,0,0,34,123,90.90544471304247,5.9
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V only,2,43,175,0,0,68,175,91.82711520689999,7.4
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V only,3,37,182,0,0,47,182,93.92249548827381,6.8
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V only,4,35,153,0,0,49,153,100.73205731135575,6.0
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V only,5,42,272,0,0,71,272,99.86820474155766,9.0
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V only,6,44,241,0,0,51,241,95.6544502172108,8.7
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (hairpins),1,29,114,0,0,40,114,330.84644681558575,7.1
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (hairpins),2,43,206,0,0,75,206,271.43398885326513,8.8
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (hairpins),3,37,179,0,0,50,179,271.14784650865397,7.1
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (hairpins),4,35,176,0,0,52,176,267.0980149983368,6.8
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (hairpins),5,42,259,0,0,88,259,250.54145522570116,8.3
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (hairpins),6,44,268,0,0,54,268,330.960139774686,7.6
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (every_250m),1,29,128,0,0,40,128,394.36681662361934,5.8
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (every_250m),2,43,204,0,0,67,204,361.30876643244574,7.3
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (every_250m),3,37,191,0,0,58,191,435.5633956321329,6.2
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (every_250m),4,35,185,0,0,53,185,408.8140547087251,5.9
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (every_250m),5,42,260,0,0,70,260,398.76467670344374,8.3
+"E1b RSU layouts, radio tolerates 100 m of blind road",V2V + RSU (every_250m),6,44,262,0,0,46,262,431.2597051970006,7.8
+E2 radio range (blind tolerance 0 m),range 100 m,1,29,126,3,15,38,126,47.28438592821778,6.8
+E2 radio range (blind tolerance 0 m),range 100 m,2,43,152,6,18,66,152,41.344224068342385,8.5
+E2 radio range (blind tolerance 0 m),range 100 m,3,37,185,6,27,54,185,42.01333315790879,6.5
+E2 radio range (blind tolerance 0 m),range 100 m,4,35,168,2,21,61,168,47.98506215070123,6.2
+E2 radio range (blind tolerance 0 m),range 300 m,1,29,126,3,15,38,126,47.28438592821778,6.0
+E2 radio range (blind tolerance 0 m),range 300 m,2,43,152,6,18,66,152,41.3944799162956,7.4
+E2 radio range (blind tolerance 0 m),range 300 m,3,37,185,6,27,54,185,42.01333315790879,7.0
+E2 radio range (blind tolerance 0 m),range 300 m,4,35,168,2,21,61,168,47.98506215070123,6.7
+E2 radio range (blind tolerance 0 m),range 500 m,1,29,126,3,15,38,126,47.28438592821778,5.4
+E2 radio range (blind tolerance 0 m),range 500 m,2,43,152,6,18,66,152,41.3944799162956,6.9
+E2 radio range (blind tolerance 0 m),range 500 m,3,37,185,6,27,54,185,42.01333315790879,7.8
+E2 radio range (blind tolerance 0 m),range 500 m,4,35,168,2,21,61,168,47.98506215070123,7.3
+E2 radio range (blind tolerance 0 m),range 1000 m,1,29,126,3,15,38,126,47.28438592821778,10.2
+E2 radio range (blind tolerance 0 m),range 1000 m,2,43,152,6,18,66,152,41.3944799162956,12.8
+E2 radio range (blind tolerance 0 m),range 1000 m,3,37,185,6,27,54,185,42.01333315790879,9.6
+E2 radio range (blind tolerance 0 m),range 1000 m,4,35,168,2,21,61,168,47.98506215070123,9.3
+E2 radio range (blind tolerance 100 m),range 100 m,1,29,123,0,0,34,123,88.979105527322,6.2
+E2 radio range (blind tolerance 100 m),range 100 m,2,43,179,0,0,71,179,81.97379217792302,7.9
+E2 radio range (blind tolerance 100 m),range 100 m,3,37,182,0,0,47,182,91.81988942122153,6.9
+E2 radio range (blind tolerance 100 m),range 100 m,4,35,146,0,0,46,146,87.77460054584759,6.1
+E2 radio range (blind tolerance 100 m),range 300 m,1,29,123,0,0,34,123,90.90544471304247,6.4
+E2 radio range (blind tolerance 100 m),range 300 m,2,43,175,0,0,68,175,91.82711520689999,7.9
+E2 radio range (blind tolerance 100 m),range 300 m,3,37,182,0,0,47,182,93.92249548827381,6.7
+E2 radio range (blind tolerance 100 m),range 300 m,4,35,153,0,0,49,153,100.73205731135575,5.9
+E2 radio range (blind tolerance 100 m),range 500 m,1,29,123,0,0,34,123,90.90544471304247,7.2
+E2 radio range (blind tolerance 100 m),range 500 m,2,43,175,0,0,68,175,91.82711520689999,9.4
+E2 radio range (blind tolerance 100 m),range 500 m,3,37,182,0,0,47,182,93.92249548827381,8.0
+E2 radio range (blind tolerance 100 m),range 500 m,4,35,153,0,0,49,153,100.73205731135575,7.2
+E2 radio range (blind tolerance 100 m),range 1000 m,1,29,123,0,0,34,123,90.90544471304247,6.2
+E2 radio range (blind tolerance 100 m),range 1000 m,2,43,175,0,0,68,175,91.82711520689999,7.8
+E2 radio range (blind tolerance 100 m),range 1000 m,3,37,182,0,0,47,182,93.92249548827381,9.2
+E2 radio range (blind tolerance 100 m),range 1000 m,4,35,153,0,0,49,153,100.73205731135575,7.5
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 0 s, +0 s/hop",1,29,116,0,0,32,116,390.2630211274093,18.0
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 0 s, +0 s/hop",2,43,222,0,0,53,222,395.55460253662426,30.6
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 0 s, +0 s/hop",3,37,172,0,0,46,172,355.3361812876892,22.6
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 0 s, +0 s/hop",4,35,162,0,0,34,162,353.6010361449888,22.3
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 0 s, +0 s/hop",5,42,237,0,0,61,237,323.3856619854564,33.0
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 0 s, +0 s/hop",6,44,246,0,0,40,246,381.3728774926896,31.9
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 30%, delay 0 s, +0 s/hop",1,29,116,0,0,31,116,376.7904857762592,18.4
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 30%, delay 0 s, +0 s/hop",2,43,221,0,0,59,221,422.6864353723733,28.7
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 30%, delay 0 s, +0 s/hop",3,37,172,0,0,46,172,352.4064760323982,20.7
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 60%, delay 0 s, +0 s/hop",1,29,116,0,0,30,116,381.09940232571796,17.4
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 60%, delay 0 s, +0 s/hop",2,43,218,0,0,66,218,417.5482990568818,29.9
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 60%, delay 0 s, +0 s/hop",3,37,172,0,0,45,172,353.44796966750073,22.9
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 2 s, +0 s/hop",1,29,116,0,0,34,116,372.20762972528263,17.2
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 2 s, +0 s/hop",2,43,217,0,0,60,217,390.8425957057926,25.9
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 2 s, +0 s/hop",3,37,162,0,0,51,162,358.04265380008195,22.2
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 2 s, +1 s/hop",1,29,116,0,0,32,116,358.58611977299284,17.1
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 2 s, +1 s/hop",2,43,164,0,0,54,164,355.7907484693321,29.5
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 0%, delay 2 s, +1 s/hop",3,37,181,0,0,48,181,355.49129912987723,22.6
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 30%, delay 2 s, +1 s/hop",1,29,115,0,0,31,115,362.9816236704356,17.6
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 30%, delay 2 s, +1 s/hop",2,43,218,0,0,55,218,415.2430447287467,29.4
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 30%, delay 2 s, +1 s/hop",3,37,183,0,0,53,183,344.9984350803301,21.0
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 60%, delay 2 s, +1 s/hop",1,29,116,0,0,31,116,354.74523576531396,17.0
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 60%, delay 2 s, +1 s/hop",2,43,191,0,0,54,191,380.84450669464513,27.7
+"E3 link loss and delay (200 m target, queue relay, RSUs at hairpins)","loss 60%, delay 2 s, +1 s/hop",3,37,172,0,0,46,172,323.3540745901472,20.2

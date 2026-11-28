@@ -1,0 +1,92 @@
+"""Choose ASSUMED pull-out (passing place) locations. Real pull-out locations are unknown.
+
+Run:  python -m ghat.pullouts --speed 30
+"""
+import argparse
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from ghat.sim_road import load_road, road_dir_for_speed
+
+
+def candidate_runs(road, min_radius_m=150.0, min_len_m=15.0):
+    """Contiguous stretches with low curvature and visible > required both ways, at least min_len_m long."""
+    ok = (road.curvature < 1.0 / min_radius_m) & (np.minimum(road.vis_fwd, road.vis_bwd) > road.required)
+    runs, start = [], None
+    for i, good in enumerate(np.append(ok, False)):
+        if good and start is None:
+            start = i
+        elif not good and start is not None:
+            s0, s1 = road.s[start], road.s[i - 1] + 5.0   # each row covers 5 m
+            if s1 - s0 >= min_len_m:
+                runs.append((s0, s1))
+            start = None
+    return runs
+
+
+def choose_pullouts(road, min_radius_m=150.0, min_len_m=15.0, min_spacing_m=300.0, max_len_m=30.0):
+    """Greedy along s: place a min_len_m pull-out at the first clear spot >= min_spacing_m after the last one.
+    A long clear run can hold several pull-outs. Length = clear run left, capped at max_len_m."""
+    chosen, last = [], -np.inf
+    for s0, s1 in candidate_runs(road, min_radius_m, min_len_m):
+        start = max(s0, last + min_spacing_m)
+        while start + min_len_m <= s1:
+            chosen.append((start, min(start + max_len_m, s1)))
+            last = start
+            start += min_spacing_m
+    df = pd.DataFrame(chosen, columns=["s_start_m", "s_end_m"])
+    df["s_mid_m"] = (df.s_start_m + df.s_end_m) / 2
+    df["length_m"] = df.s_end_m - df.s_start_m
+    i = road.idx(df.s_mid_m.to_numpy())
+    df["x"] = road.df.x.to_numpy()[i] if "x" in road.df else np.nan
+    df["y"] = road.df.y.to_numpy()[i] if "y" in road.df else np.nan
+    df["assumed"] = True
+    df.insert(0, "id", range(1, len(df) + 1))
+    return df
+
+
+def save_pullouts(road, pullouts, out_dir):
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    pullouts.to_csv(out / "pullouts.csv", index=False)
+    fig, ax = plt.subplots(figsize=(7, 7))
+    x, y = road.df.x.to_numpy(), road.df.y.to_numpy()
+    ax.plot(x, y, color="0.7", lw=1.5, label="road")
+    ax.scatter(x[road.blind], y[road.blind], s=2, color="tab:red", label="blind")
+    ax.scatter(pullouts.x, pullouts.y, s=60, marker="s", color="tab:green", zorder=3, label="assumed pull-out")
+    for _, p in pullouts.iterrows():
+        ax.annotate(f"P{p.id}", (p.x, p.y), fontsize=7, xytext=(4, 4), textcoords="offset points")
+    ax.set_aspect("equal")
+    ax.set_title("Assumed pull-outs (real locations unknown)")
+    ax.legend(loc="best", fontsize=8)
+    fig.savefig(out / "pullouts_map.png", dpi=120, bbox_inches="tight")
+    plt.close(fig)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--road-dir")
+    g.add_argument("--speed", type=int, help="30 -> outputs/devimane_to7.3km_v30")
+    ap.add_argument("--min-radius", type=float, default=150.0)
+    ap.add_argument("--min-len", type=float, default=15.0)
+    ap.add_argument("--spacing", type=float, default=300.0)
+    ap.add_argument("--max-len", type=float, default=30.0)
+    a = ap.parse_args()
+    d = Path(a.road_dir) if a.road_dir else road_dir_for_speed(a.speed)
+    road = load_road(d)
+    p = choose_pullouts(road, a.min_radius, a.min_len, a.spacing, a.max_len)
+    save_pullouts(road, p, d)
+    gaps = np.diff(p.s_mid_m)
+    print(f"{len(p)} assumed pull-outs; spacing min/median/max = "
+          f"{gaps.min():.0f}/{np.median(gaps):.0f}/{gaps.max():.0f} m; >=20 m long: {(p.length_m >= 20).sum()}"
+          f" -> {d / 'pullouts.csv'}")
+
+
+if __name__ == "__main__":
+    main()

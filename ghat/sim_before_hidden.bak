@@ -1,0 +1,546 @@
+"""One-lane, two-way ghat road simulator (pure Python, fixed time step, fixed seed).
+
+Modes (SimParams.mode):
+  no_warning  a driver knows about an oncoming vehicle only when the gap is less than the visible distance.
+  cautious    as no_warning, but drivers slow before blind bends so they could stop within
+              cautious_share of the visible distance.
+  v2v_no_rsu  + V2V radio: known if gap <= v2v_range_m and no blind segment lies between the two vehicles.
+  v2v_rsu     + roadside units at rsu_s: two vehicles both within rsu_range_m of one RSU know about each other.
+In v2v modes a warned driver slows to the cautious speed and the yield decision is made early (no need
+to meet face to face). Every parameter below is ASSUMED, not measured.
+
+Simplifications (say these out loud when quoting results):
+- Vehicles are points with a length on a 1-D road; no overtaking.
+- A pull-out holds one vehicle; trucks/buses need pull-outs >= heavy_min_pullout_m. The two road ends act
+  as unlimited bays a vehicle can reverse out to.
+- Two-wheelers squeeze past oncoming traffic at low speed instead of needing a pull-out, and pull aside
+  so they never block a vehicle that is reversing.
+- A stand-off where nobody moves for deadlock_s is counted as a deadlock and then cleared by both
+  vehicles creeping past each other (stands in for real-world negotiation / shoulder use).
+"""
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from ghat.priority import Priority, load_rules
+
+G = 9.81
+
+# p = share of traffic. All values assumed.
+VTYPES = {
+    "car":         dict(length=4.5,  vmax_kmh=30, a_max=1.5, grade_k=0.01, heavy=False, p=0.45),
+    "two_wheeler": dict(length=2.0,  vmax_kmh=30, a_max=2.0, grade_k=0.01, heavy=False, p=0.30),
+    "truck":       dict(length=10.0, vmax_kmh=25, a_max=0.6, grade_k=0.05, heavy=True,  p=0.10),
+    "bus":         dict(length=11.0, vmax_kmh=25, a_max=0.7, grade_k=0.04, heavy=True,  p=0.13),
+    "ambulance":   dict(length=5.5,  vmax_kmh=30, a_max=1.8, grade_k=0.01, heavy=False, p=0.02),
+}
+
+
+@dataclass
+class SimParams:
+    dt: float = 0.5
+    seed: int = 1
+    duration_s: float = 3600.0
+    arrival_rate_vph: float = 20.0     # per direction (each end)
+    speed_kmh: float = 30.0            # speed limit on top of type max
+    reaction_s: float = 2.5
+    friction: float = 0.38             # emergency braking = friction * g
+    comfort_decel: float = 1.5         # m/s^2, planned braking
+    lateral_acc: float = 1.5           # m/s^2 on bends -> v = sqrt(a * R)
+    reverse_speed: float = 1.5         # m/s
+    heavy_min_pullout_m: float = 20.0
+    deadlock_s: float = 180.0
+    deadlock_warn_s: float = 60.0      # stand-off this long -> deadlock WARNING (before the deadlock itself)
+    creep_mps: float = 1.0             # speed when clearing a deadlock
+    squeeze_kmh: float = 10.0          # two-wheeler passing speed
+    two_wheeler_squeeze: bool = True
+    margin_m: float = 5.0
+    mode: str = "no_warning"
+    cautious_share: float = 0.5        # cautious: stop within this share of visible distance
+    v2v_range_m: float = 300.0
+    min_warn_m: float = 0.0            # v2v modes: drivers are warned at least this far apart (0 = off); a design target, ASSUMED
+    rsu_s: tuple = ()                  # RSU positions along the road, m
+    rsu_range_m: float = 300.0
+    priority: bool = False             # use priority.yaml rules for who yields
+    priority_file: str | None = None   # default: <project>/priority.yaml
+    vis_cap_m: float | None = None     # fog: sight never longer than this (weather option)
+    who_yields: str = "default"        # "default" (simulator / priority.yaml) or "rule2" (ghat.explain.decide)
+    mix: dict = field(default_factory=lambda: {k: v["p"] for k, v in VTYPES.items()})
+
+
+@dataclass
+class Vehicle:
+    vid: int
+    vtype: str
+    dir: int                   # +1 = towards increasing s, -1 = decreasing
+    t_arrive: float
+    pos: float                 # front of vehicle, m
+    length: float
+    a_max: float
+    heavy: bool
+    v: float = 0.0
+    state: str = "queue"       # queue / drive / to_pullout / in_pullout / done
+    target: dict | None = None
+    reverse: bool = False
+    t_enter: float = math.nan
+    t_exit: float = math.nan
+    last_move: float = 0.0
+    aware: dict = field(default_factory=dict)   # oncoming vid -> time first known
+
+
+MODES = ("no_warning", "cautious", "v2v_no_rsu", "v2v_rsu")
+
+
+class Sim:
+
+    def __init__(self, road, pullouts, params=None, schedule=None):
+        self.road, self.p = road, params or SimParams()
+        self.rng = np.random.default_rng(self.p.seed)
+        self.L = road.length
+        z = road.df["z_m"].to_numpy() if "z_m" in road.df else np.zeros(2)
+        self.up_dir = 1 if z[-1] >= z[0] else -1
+        self.b_max = self.p.friction * G
+        self.po = [dict(id=int(r.id), a=float(r.s_start_m), b=float(r.s_end_m), length=float(r.length_m),
+                        occ=None, end=False) for r in pullouts.itertuples()]
+        self.po += [dict(id=-1, a=-50.0, b=0.0, length=50.0, occ=None, end=True),
+                    dict(id=-2, a=self.L, b=self.L + 50.0, length=50.0, occ=None, end=True)]
+        if self.p.mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}")
+        if self.p.who_yields not in ("default", "rule2"):
+            raise ValueError("who_yields must be 'default' or 'rule2'")
+        self.mode = self.p.mode + ("+priority" if self.p.priority else "") + ("+rule2" if self.p.who_yields == "rule2" else "")
+        self.priority = Priority(load_rules(self.p.priority_file)) if self.p.priority else None
+        self.v2v = self.p.mode.startswith("v2v")
+        self.rsu = np.array(self.p.rsu_s if self.p.mode == "v2v_rsu" else (), float)
+        self.blind_cum = np.concatenate([[0], np.cumsum(road.blind)])
+        normal = {(t, d): self._profile(t, d) for t in VTYPES for d in (1, -1)}
+        self.cprof = {(t, d): self._profile(t, d, cautious=True) for t in VTYPES for d in (1, -1)}
+        self.free_s = {k: float(np.sum(5.0 / v)) for k, v in normal.items()}   # wait is measured vs normal
+        self.prof = self.cprof if self.p.mode == "cautious" else normal
+        self.vehicles, self.queues, self.meetings, self.squeeze = [], {1: [], -1: []}, {}, {}
+        self.use_schedule = schedule is not None      # [(t, dir, vtype)] replaces Poisson arrivals
+        self.schedule = sorted(schedule or [])
+        self.t, self._next = 0.0, 0
+        self.track = []                                # (t, vid, dir, pos) every track_every_s, for plots
+        self.track_every_s = 5.0
+
+    # ---------- set-up ----------
+    def _profile(self, vtype, d, cautious=False):
+        """Max speed per segment for this type/direction, slowing early (comfort_decel) before bends.
+        cautious: also low enough to stop (reaction + braking) within cautious_share of the visible distance."""
+        vt, r, p = VTYPES[vtype], self.road, self.p
+        vmax = min(vt["vmax_kmh"], p.speed_kmh) / 3.6
+        v_curve = np.sqrt(p.lateral_acc / np.maximum(r.curvature, 1e-9))
+        v_grade = vmax * np.clip(1 - vt["grade_k"] * np.maximum(d * r.gradient, 0), 0.3, 1)
+        prof = np.minimum(np.minimum(v_curve, v_grade), vmax)
+        if cautious:
+            vis, b, tr = (r.vis_fwd if d == 1 else r.vis_bwd), self.b_max, p.reaction_s
+            prof = np.minimum(prof, b * (-tr + np.sqrt(tr ** 2 + 2 * p.cautious_share * vis / b)))
+        n, step = len(prof), 2 * p.comfort_decel * 5.0
+        for i in (range(n - 2, -1, -1) if d == 1 else range(1, n)):
+            prof[i] = min(prof[i], math.sqrt(prof[i + d] ** 2 + step))
+        return prof
+
+    def _new_vehicle(self, d, vtype):
+        vt = VTYPES[vtype]
+        v = Vehicle(self._next, vtype, d, self.t, 0.0 if d == 1 else self.L, vt["length"], vt["a_max"], vt["heavy"])
+        self._next += 1
+        self.queues[d].append(v)
+        self.vehicles.append(v)
+
+    # ---------- helpers ----------
+    @staticmethod
+    def gap(a, b):
+        """Front-to-front distance from a towards b along a's direction."""
+        return (b.pos - a.pos) * a.dir
+
+    @staticmethod
+    def rear(v):
+        return v.pos - v.dir * v.length
+
+    @staticmethod
+    def key(a, b):
+        return (min(a.vid, b.vid), max(a.vid, b.vid))
+
+    def vis(self, v):
+        i = self.road.idx(v.pos)
+        d = float(self.road.vis_fwd[i] if v.dir == 1 else self.road.vis_bwd[i])
+        return d if self.p.vis_cap_m is None else min(d, self.p.vis_cap_m)
+
+    def knows(self, v, o, gap):
+        """Does v know about oncoming o? Sight always; radio / RSU in v2v modes."""
+        if gap <= self.vis(v):
+            return True
+        if not self.v2v:
+            return False
+        if self.p.min_warn_m and gap <= self.p.min_warn_m:
+            return True
+        if gap <= self.p.v2v_range_m and self.radio_clear(v.pos, o.pos):
+            return True
+        return bool(np.any((np.abs(self.rsu - v.pos) <= self.p.rsu_range_m) &
+                           (np.abs(self.rsu - o.pos) <= self.p.rsu_range_m)))
+
+    def radio_clear(self, x1, x2):
+        """Direct V2V link: blocked if any blind segment lies between the two positions."""
+        i, j = sorted((int(self.road.idx(x1)), int(self.road.idx(x2))))
+        return self.blind_cum[j + 1] - self.blind_cum[i] == 0
+
+    def lane(self):
+        return [v for v in self.vehicles if v.state in ("drive", "to_pullout")]
+
+    def opposing_ahead(self, v, lane):
+        """Oncoming vehicles ahead of v, nearest first (includes ones squeezing past right now)."""
+        ws = [(self.gap(v, w), w.vid, w) for w in lane
+              if w.dir != v.dir and self.gap(v, w) > -(v.length + w.length)]
+        return [w for _, _, w in sorted(ws, key=lambda x: (x[0], x[1]))]
+
+    def leader(self, v, lane):
+        best, bg = None, math.inf
+        for w in lane:
+            if w.dir == v.dir and w is not v:
+                g = self.gap(v, w)
+                if 0 < g < bg:
+                    best, bg = w, g
+        return best
+
+    def target_pos(self, v, po):
+        return po["b"] if v.dir == 1 else po["a"]
+
+    def usable(self, v, po):
+        if po["end"]:
+            return True
+        if po["occ"] is not None or po["length"] < v.length:
+            return False
+        return not v.heavy or po["length"] >= self.p.heavy_min_pullout_m
+
+    def reverse_clear(self, v, tgt):
+        rear_at_tgt = tgt - v.dir * v.length
+        for w in self.lane():
+            if (w.dir == v.dir and w is not v and w.vtype != "two_wheeler"
+                    and (v.pos - w.pos) * v.dir > 0 and (w.pos - rear_at_tgt) * v.dir > 0):
+                return False
+        return True
+
+    # ---------- meeting bookkeeping ----------
+    def _meeting(self, a, b):
+        k = self.key(a, b)
+        if k in self.meetings:
+            return self.meetings[k]
+        sd = lambda x: x.v * self.p.reaction_s + x.v ** 2 / (2 * self.b_max)
+        g, mid = self.gap(a, b), (a.pos + b.pos) / 2
+        sq = self.p.two_wheeler_squeeze and "two_wheeler" in (a.vtype, b.vtype)
+        rec = dict(t=self.t, s_m=mid, blind=bool(self.road.blind[self.road.idx(mid)]), gap_m=g,
+                   stop_sum_m=sd(a) + sd(b), near_miss=bool(g < sd(a) + sd(b)), collision=False,
+                   types=f"{a.vtype}/{b.vtype}", squeeze=sq, yielder=None, t_decide=math.nan, deadlock=False,
+                   warned_before=bool(self.v2v and (a.vid in b.aware or b.vid in a.aware)), t_contact=math.nan,
+                   t_deadlock_warn=math.nan, t_deadlock=math.nan, closing_mps=float(a.v + b.v))
+        if sq:
+            self.squeeze[k] = self.p.squeeze_kmh / 3.6
+        self.meetings[k] = rec
+        return rec
+
+    # ---------- who yields ----------
+    def options(self, y, o):
+        """(cost_s, pull-out, reverse?) for y getting out of o's way."""
+        out, p = [], self.p
+        for po in self.po:
+            if not self.usable(y, po):
+                continue
+            tgt = self.target_pos(y, po)
+            ahead = (tgt - y.pos) * y.dir
+            if ahead > 0:
+                if po["end"]:
+                    continue
+                edge = po["b"] if o.dir == -1 else po["a"]       # pull-out edge on o's side
+                room = (edge - o.pos) * o.dir - p.margin_m
+                if room > o.v ** 2 / (2 * p.comfort_decel) and (o.pos - tgt) * y.dir > 0:
+                    out.append((ahead / 3.0, po, False))
+            elif self.reverse_clear(y, tgt):
+                out.append((-ahead / p.reverse_speed, po, True))
+        return out
+
+    road_id = ""     # only used as a label in dataset rows
+
+    def _rule2(self, a, b):
+        """Rule v2 (ghat.explain.decide) on this meeting; feasible actions only by construction."""
+        from ghat.dataset import candidate_actions, features    # lazy: dataset imports this module
+        from ghat.explain import decide
+        A, B = (a, b) if a.dir == self.up_dir else (b, a)
+        acts = candidate_actions(self, A, B)
+        if not acts:
+            return None
+        row = features(self, A, B)
+        for n in ("A_ahead", "A_behind", "B_ahead", "B_behind"):
+            row[f"feasible_{n}"] = int(n in acts)
+        act = decide(row)
+        if act is None or act not in acts:
+            return None
+        vid, po_id, rev = acts[act]
+        return (A if A.vid == vid else B), next(p for p in self.po if p["id"] == po_id), rev
+
+    def rule(self, a, b):
+        """Default rule: whoever can clear fastest yields; ambulance last. priority=True uses priority.yaml.
+        who_yields='rule2' uses ghat.explain.decide instead (priority=True still adds hold_at_entry)."""
+        if self.p.who_yields == "rule2":
+            return self._rule2(a, b)
+        if self.priority:
+            return self.priority.choose(self, a, b)
+        cands = []
+        for y, o in ((a, b), (b, a)):
+            for cost, po, rev in self.options(y, o):
+                cands.append((cost + (1e6 if y.vtype == "ambulance" else 0), y.vid, y, po, rev))
+        if not cands:
+            return None
+        _, _, y, po, rev = min(cands, key=lambda c: (c[0], c[1]))
+        return y, po, rev
+
+    def ready_to_decide(self, a, b):
+        """No radio: drivers sort it out face to face, once both have stopped.
+        V2V: as soon as both are warned and past their reaction time."""
+        if self.v2v:
+            return self.t >= max(a.aware[b.vid], b.aware[a.vid]) + self.p.reaction_s
+        return a.v < 0.1 and b.v < 0.1
+
+    def _decide(self, a, b):
+        k = self.key(a, b)
+        rec = self._meeting(a, b)
+        if k in self.squeeze or rec["yielder"] is not None or a.state != "drive" or b.state != "drive":
+            return
+        if a.vid not in b.aware or b.vid not in a.aware or not self.ready_to_decide(a, b):
+            return
+        choice = self.rule(a, b)
+        if choice is None:
+            return
+        y, po, rev = choice
+        y.state, y.target, y.reverse = "to_pullout", po, rev
+        if not po["end"]:
+            po["occ"] = y.vid
+        rec["yielder"], rec["t_decide"] = y.vid, self.t
+
+    def _deadlock(self, a, b):
+        k = self.key(a, b)
+        if k in self.squeeze:
+            return
+        stuck = self.t - max(a.last_move, b.last_move)
+        if stuck >= self.p.deadlock_warn_s and a.v < 0.1 and b.v < 0.1:
+            rec0 = self._meeting(a, b)
+            if math.isnan(rec0["t_deadlock_warn"]):
+                rec0["t_deadlock_warn"] = self.t
+        if stuck < self.p.deadlock_s:
+            return
+        rec = self._meeting(a, b)
+        rec["deadlock"] = True
+        rec["t_deadlock"] = self.t
+        self.squeeze[k] = self.p.creep_mps
+        for v in (a, b):
+            if v.state == "to_pullout":
+                self._release(v)
+                v.state = "drive"
+
+    def _release(self, v):
+        if v.target is not None and not v.target["end"] and v.target["occ"] == v.vid:
+            v.target["occ"] = None
+        v.target, v.reverse = None, False
+
+    # ---------- motion ----------
+    def _move(self, v, o, lead, passing=()):
+        p, dt = self.p, self.p.dt
+        x0 = v.pos
+        reversing = v.state == "to_pullout" and v.reverse
+        if reversing and v.v <= 0.1:
+            tgt = self.target_pos(v, v.target)
+            room = math.inf
+            for w in self.lane():
+                if w.dir == v.dir and w is not v and w.vtype != "two_wheeler" and (v.pos - w.pos) * v.dir > 0:
+                    room = min(room, (self.rear(v) - w.pos) * v.dir - 1.0)
+            v.v = 0.0
+            v.pos -= v.dir * min(p.reverse_speed * dt, max(room, 0.0), (v.pos - tgt) * v.dir)
+            if abs(v.pos - tgt) < 0.01:
+                self._enter_pullout(v)
+        else:
+            v_lim = self.prof[(v.vtype, v.dir)][self.road.idx(v.pos)]
+            cons = []                                   # (distance to stop point, speed allowed there)
+            if lead is not None:
+                cons.append(((self.rear(lead) - v.pos) * v.dir - 2.0,
+                             lead.v if lead.state == "drive" else 0.0))
+            for w in passing:                          # squeeze past: slow down near them
+                if w.vid in v.aware and self.t >= v.aware[w.vid] + p.reaction_s:
+                    g, s = self.gap(v, w), self.squeeze[self.key(v, w)]
+                    if g > 15.0:
+                        cons.append((g - 15.0, s))
+                    else:
+                        v_lim = min(v_lim, s)
+            if o is not None and o.vid in v.aware and (v.state == "drive" or reversing):   # reverser: stop first
+                if self.t < v.aware[o.vid] + p.reaction_s:
+                    v_lim = min(v_lim, v.v)             # still reacting: no new action yet
+                else:
+                    g = self.gap(v, o)
+                    if g > self.vis(v):                 # warned but cannot see it yet: slow down
+                        v_lim = min(v_lim, self.cprof[(v.vtype, v.dir)][self.road.idx(v.pos)])
+                    if o.state == "to_pullout" and not o.reverse:
+                        edge = o.target["b"] if v.dir == -1 else o.target["a"]
+                        cons.append(((edge - v.pos) * v.dir - p.margin_m, 0.0))
+                    elif o.state == "to_pullout":
+                        cons.append((g - p.margin_m, 0.0))
+                    else:
+                        toward = o.v > 0.1
+                        cons.append(((g - 2 * p.margin_m) / 2 if toward else g - p.margin_m, 0.0))
+            if v.state == "to_pullout" and not reversing:
+                cons.append(((self.target_pos(v, v.target) - v.pos) * v.dir, 0.0))
+            for d, ve in cons:
+                v_lim = min(v_lim, math.sqrt(ve ** 2 + 2 * p.comfort_decel * max(d, 0.0)) if d > 0.05 else 0.0)
+            a = min(max((v_lim - v.v) / dt, -self.b_max), v.a_max)
+            v_new = max(v.v + a * dt, 0.0)
+            v.pos += v.dir * (v.v + v_new) / 2 * dt
+            v.v = v_new
+            if v.state == "to_pullout" and not reversing and (self.target_pos(v, v.target) - v.pos) * v.dir <= 1.0:
+                v.pos = self.target_pos(v, v.target)
+                self._enter_pullout(v)
+            elif (v.dir == 1 and v.pos >= self.L) or (v.dir == -1 and v.pos <= 0):
+                v.state, v.t_exit = "done", self.t + dt
+        if abs(v.pos - x0) > 0.01:
+            v.last_move = self.t
+
+    def _enter_pullout(self, v):
+        v.state, v.v = "in_pullout", 0.0
+
+    def _contacts(self):
+        """Opposing vehicles whose fronts crossed without a squeeze = collision."""
+        lane = self.lane()
+        for a in lane:
+            if a.dir != 1:
+                continue
+            for b in lane:
+                if b.dir == -1 and -(a.length + b.length) < b.pos - a.pos < 0 and self.key(a, b) not in self.squeeze:
+                    rec = self._meeting(a, b)
+                    rec["collision"] = rec["near_miss"] = True
+                    if math.isnan(rec["t_contact"]):
+                        rec["t_contact"] = self.t
+                    a.pos = b.pos = (a.pos + b.pos) / 2
+                    a.v = b.v = 0.0
+                    a.aware.setdefault(b.vid, self.t)
+                    b.aware.setdefault(a.vid, self.t)
+
+    def _resume(self):
+        lane = self.lane()
+        for v in [w for w in self.vehicles if w.state == "in_pullout"]:
+            blocked = any(w.dir != v.dir and -(v.length + w.length + 2) < self.gap(v, w)
+                          and (self.gap(v, w) < 0 or self.knows(v, w, self.gap(v, w))) for w in lane)
+            blocked = blocked or any(
+                w.dir == v.dir and (w.pos - self.rear(v)) * v.dir > -2 and (v.pos - self.rear(w)) * v.dir > -2
+                for w in lane)
+            if not blocked:
+                self._release(v)
+                v.state, v.last_move = "drive", self.t
+
+    def _arrivals(self):
+        if self.use_schedule:
+            while self.schedule and self.schedule[0][0] <= self.t:
+                _, d, vt = self.schedule.pop(0)
+                self._new_vehicle(d, vt)
+            return
+        types = list(self.p.mix)
+        probs = np.array([self.p.mix[k] for k in types], float)
+        probs /= probs.sum()
+        for d in (1, -1):
+            for _ in range(self.rng.poisson(self.p.arrival_rate_vph * self.p.dt / 3600)):
+                self._new_vehicle(d, types[self.rng.choice(len(types), p=probs)])
+
+    def _entries(self):
+        lane = self.lane()
+        for d in (1, -1):
+            if not self.queues[d]:
+                continue
+            v = self.queues[d][0]
+            bay = self.po[-2] if d == 1 else self.po[-1]       # end bay this direction reverses into
+            if any(w.state == "in_pullout" and w.target is bay for w in self.vehicles):
+                continue
+            if self.priority and self.v2v and self.priority.on("hold_at_entry") and any(
+                    w.dir != d and self.knows(v, w, self.gap(v, w)) for w in lane if self.gap(v, w) >= 0):
+                continue
+            blocked = any((w.dir == d and (self.rear(w) - v.pos) * d < v.length + 5) or
+                          (w.dir != d and (w.pos - v.pos) * d < 30) for w in lane)
+            if not blocked:
+                self.queues[d].pop(0)
+                v.state, v.t_enter, v.last_move = "drive", self.t, self.t
+                v.v = float(self.prof[(v.vtype, d)][self.road.idx(v.pos)])
+
+    # ---------- main loop ----------
+    def step(self):
+        self._act(self._sense())
+
+    def _sense(self):
+        """First half of a step: arrivals, entries, awareness. Returns the context _act needs."""
+        self._arrivals()
+        self._entries()
+        lane = self.lane()
+        lead = {v.vid: self.leader(v, lane) for v in lane}
+        opp, passing = {}, {}      # first oncoming vehicle that blocks / squeeze partners in front of it
+        for v in lane:
+            opp[v.vid], passing[v.vid] = None, []
+            for w in self.opposing_ahead(v, lane):
+                g = self.gap(v, w)
+                if w.vid not in v.aware and g >= 0 and self.knows(v, w, g):
+                    v.aware[w.vid] = self.t
+                    self._meeting(v, w)
+                if self.key(v, w) in self.squeeze:
+                    passing[v.vid].append(w)
+                elif g >= 0:
+                    opp[v.vid] = w
+                    break
+        pairs = [(v, opp[v.vid]) for v in lane if opp[v.vid] is not None and v.vid < opp[v.vid].vid
+                 and opp.get(opp[v.vid].vid) is v and (v.vid in opp[v.vid].aware or opp[v.vid].vid in v.aware)]
+        return dict(lane=lane, lead=lead, opp=opp, passing=passing, pairs=pairs)
+
+    def _act(self, ctx, start=0):
+        """Second half of a step: yield decisions (from pair `start` on), motion, contacts, clock.
+        Split from _sense so a meeting can be snapshotted just before its decision (ghat/dataset.py)."""
+        lane, lead, opp, passing = ctx["lane"], ctx["lead"], ctx["opp"], ctx["passing"]
+        for i in range(start, len(ctx["pairs"])):
+            self._before_decide(ctx, i)
+            v, o = ctx["pairs"][i]
+            self._decide(v, o)
+            self._deadlock(v, o)
+        for v in lane:
+            self._move(v, opp[v.vid], lead[v.vid], passing[v.vid])
+        self._contacts()
+        self._resume()
+        if round(self.t / self.p.dt) % round(self.track_every_s / self.p.dt) == 0:
+            self.track += [(self.t, v.vid, v.dir, v.pos) for v in self.vehicles
+                           if v.state in ("drive", "to_pullout", "in_pullout")]
+        self.t += self.p.dt
+
+    def _before_decide(self, ctx, i):
+        """Hook: called before each pair's yield decision. No-op here."""
+
+    def run(self):
+        n = int(round(self.p.duration_s / self.p.dt))
+        for _ in range(n):
+            self.step()
+        return self.results()
+
+    def results(self):
+        rows = [dict(vid=v.vid, vtype=v.vtype, dir=v.dir, uphill=v.dir == self.up_dir, t_arrive=v.t_arrive,
+                     t_enter=v.t_enter, t_exit=v.t_exit, state=v.state,
+                     wait_s=(v.t_exit - v.t_arrive) - self.free_s[(v.vtype, v.dir)] if v.state == "done" else math.nan)
+                for v in self.vehicles]
+        veh = pd.DataFrame(rows)
+        meet = pd.DataFrame([dict(a=k[0], b=k[1], **r) for k, r in self.meetings.items()])
+        return veh, meet, summarize(veh, meet, self.mode)
+
+
+def summarize(veh, meet, mode):
+    done = veh[veh.state == "done"] if len(veh) else veh
+    m = len(meet)
+    return dict(
+        mode=mode,
+        vehicles_done=int(len(done)),
+        meetings=m,
+        near_misses=int(meet.near_miss.sum()) if m else 0,
+        collisions=int(meet.collision.sum()) if m else 0,
+        deadlocks=int(meet.deadlock.sum()) if m else 0,
+        mean_wait_s=round(float(done.wait_s.mean()), 1) if len(done) else math.nan,
+        blind_meeting_share=round(float(meet.blind.mean()), 3) if m else math.nan,
+    )

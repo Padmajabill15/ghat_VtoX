@@ -1,0 +1,14 @@
+{
+  "name": "agumbe",
+  "synthetic": false,
+  "elevation_source": "open-meteo",
+  "osm_credit": "Road data (c) OpenStreetMap contributors, ODbL",
+  "query": {
+    "name": "agumbe",
+    "start": "13.49132,75.06934",
+    "end": "13.50061,75.08881",
+    "dist": 6000.0,
+    "elev_step": 30
+  },
+  "downloaded": "2026-10-19T14:46:28"
+}

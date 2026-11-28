@@ -1,0 +1,41 @@
+{
+  "name": "synthetic_ghat",
+  "synthetic": true,
+  "seed": 7,
+  "hairpin_truth_s": [
+    [
+      185.0,
+      248.0
+    ],
+    [
+      509.0,
+      573.0
+    ],
+    [
+      836.0,
+      893.0
+    ],
+    [
+      1069.0,
+      1133.0
+    ],
+    [
+      1318.0,
+      1367.0
+    ],
+    [
+      1576.0,
+      1632.0
+    ],
+    [
+      1969.0,
+      2013.0
+    ],
+    [
+      2234.0,
+      2299.0
+    ]
+  ],
+  "crest_s": 1742.0,
+  "note": "Synthetic road for testing. Not a real location."
+}

@@ -1,0 +1,14 @@
+{
+  "name": "devimane",
+  "synthetic": false,
+  "elevation_source": "open-meteo",
+  "osm_credit": "Road data (c) OpenStreetMap contributors, ODbL",
+  "query": {
+    "name": "devimane",
+    "place": "Devimane, Karnataka",
+    "ref": "NH 766E",
+    "dist": 4000.0,
+    "elev_step": 30
+  },
+  "downloaded": "2026-10-19T12:39:48"
+}

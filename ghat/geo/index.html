@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head>
+<body style="margin:0;font-family:sans-serif;font-size:13px;color:#444">
+<button id="b" style="padding:6px 10px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer">Use my location</button>
+<span id="m" style="margin-left:8px"></span>
+<script>
+function send(type, data) {
+  window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data), "*");
+}
+send("streamlit:componentReady", {apiVersion: 1});
+send("streamlit:setFrameHeight", {height: 44});
+var m = document.getElementById("m");
+document.getElementById("b").onclick = function () {
+  if (!navigator.geolocation) {
+    send("streamlit:setComponentValue", {value: {error: "this browser has no location support", ts: Date.now()}, dataType: "json"});
+    return;
+  }
+  m.textContent = "asking the browser...";
+  navigator.geolocation.getCurrentPosition(function (p) {
+    m.textContent = "got it";
+    send("streamlit:setComponentValue", {value: {lat: p.coords.latitude, lon: p.coords.longitude,
+         acc: p.coords.accuracy, ts: Date.now()}, dataType: "json"});
+  }, function (e) {
+    m.textContent = "not allowed";
+    send("streamlit:setComponentValue", {value: {error: e.message || "permission denied", ts: Date.now()}, dataType: "json"});
+  }, {enableHighAccuracy: true, timeout: 15000});
+};
+</script></body></html>

@@ -1,0 +1,14 @@
+group,road,scenario,mode,who,mw,vehicles,done,meetings,collisions,near_misses,deadlocks,deadlock_warnings,warnings,min_warn_gap,alerts,problems,secs,weather,rate,seed
+A scenarios,agumbe_v30,Truck uphill meets car downhill,cautious,rule2,200.0,2,2,1,1,1,0,0,0,,1,,5.3,,,
+A scenarios,agumbe_v30,"Truck and bus, then a car",cautious,rule2,200.0,3,3,2,0,0,0,0,0,,0,,0.8,,,
+A scenarios,agumbe_v30,Ambulance rushes downhill past a truck,cautious,rule2,200.0,2,2,1,0,0,0,0,0,,0,,5.3,,,
+A scenarios,agumbe_v30,Two-wheeler and bus,cautious,rule2,200.0,2,2,1,0,0,0,0,0,,0,,0.4,,,
+A scenarios,agumbe_v30,Busy morning (6 vehicles),cautious,rule2,200.0,6,5,9,0,0,0,0,0,,0,,8.5,,,
+A scenarios,agumbe_v30,Convoy meets convoy (deadlock),cautious,rule2,200.0,4,4,4,0,0,4,4,0,,4,,4.1,,,
+A scenarios,agumbe_v30,Ambulance stuck behind a queue,cautious,rule2,200.0,4,4,4,1,1,1,3,0,,4,,5.9,,,
+A scenarios,agumbe_v30,"Rush hour (8 vehicles, many deadlocks)",cautious,rule2,200.0,8,7,16,0,0,9,9,0,,9,,10.3,,,
+B roads,devimane_to7.3km_v30,"Rush hour (8 vehicles, many deadlocks)",v2v_rsu,default,200.0,8,8,16,0,0,5,5,16,195.0,5,,10.6,,,
+C weather,agumbe_v30,Busy morning (6 vehicles),v2v_rsu,default,200.0,6,6,9,0,0,2,2,9,193.0,2,,6.0,rain,,
+D random,agumbe_v30,random 5/h,v2v_rsu,default,200.0,10,3,17,0,0,2,2,17,193.0,2,,11.9,,5.0,1.0
+D random,agumbe_v30,random 10/h,v2v_rsu,default,200.0,18,5,31,0,0,10,10,31,193.0,10,,13.0,,10.0,2.0
+D random,agumbe_v30,random 20/h,v2v_rsu,default,200.0,37,5,168,0,0,45,48,168,192.0,48,,43.2,,20.0,3.0

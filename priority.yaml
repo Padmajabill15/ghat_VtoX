@@ -1,0 +1,46 @@
+# Who yields when two vehicles meet on the one-lane road.
+# EVERY rule here is "unverified vs IRC:SP:48": written from common hill-road practice,
+# NOT checked against the IRC hill-road manual. Check before quoting.
+#
+# `order` = which rule decides first. A later rule only breaks ties left by earlier ones.
+# A yield option is only ever chosen if it is physically possible (free, long-enough pull-out;
+# reverse path not blocked).
+
+order: [emergency_first, smaller_convoy_yields, uphill_priority, nearer_to_pullout_yields]
+
+rules:
+  emergency_first:
+    enabled: true
+    status: "unverified vs IRC:SP:48"
+    text: "An ambulance never yields if the other vehicle can."
+
+  smaller_convoy_yields:
+    enabled: true
+    status: "unverified vs IRC:SP:48"
+    text: "The side with fewer vehicles queued close behind yields (fewer follow-on meetings)."
+    convoy_gap_m: 40          # a follower within this gap of the vehicle ahead counts as convoy
+
+  uphill_priority:
+    enabled: true
+    status: "unverified vs IRC:SP:48"
+    text: >
+      Uphill has priority (hard to restart on a grade), unless the downhill vehicle is already
+      past its last pull-out (it could only yield by reversing) and the uphill vehicle can pull
+      forward into a pull-out first.
+
+  nearer_to_pullout_yields:
+    enabled: true
+    status: "unverified vs IRC:SP:48"
+    text: "Otherwise the vehicle that can reach a free pull-out sooner yields (reversing counted slower)."
+
+  keep_left:
+    enabled: true
+    status: "unverified vs IRC:SP:48"
+    text: "Pull-outs are on the left. NOT MODELLED: the simulator is 1-D, so it has no effect."
+
+  hold_at_entry:
+    enabled: true
+    status: "unverified vs IRC:SP:48"
+    text: >
+      Warning modes only: a vehicle waiting at either end of the road does not enter while it
+      is warned of an oncoming vehicle.

@@ -1,0 +1,4 @@
+-> D:\ghat-v2x\data\datasets\meetings.csv  (100 seeds x 60 min, 30 veh/h each way; simulator labels on assumed parameters)
+  devimane: 3115 meetings, 1030 with >=2 actions; labels there: A_ahead=114 A_behind=390 B_ahead=119 B_behind=407; tied-best 0.3%
+  agumbe: 1682 meetings, 420 with >=2 actions; labels there: A_ahead=68 A_behind=141 B_ahead=71 B_behind=140; tied-best 0.0%
+  charmadi: 1016 meetings, 209 with >=2 actions; labels there: A_ahead=24 A_behind=74 B_ahead=15 B_behind=96; tied-best 0.0%

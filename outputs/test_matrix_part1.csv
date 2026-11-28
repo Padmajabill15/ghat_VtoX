@@ -1,0 +1,54 @@
+group,road,scenario,mode,who,mw,vehicles,done,meetings,collisions,near_misses,deadlocks,deadlock_warnings,warnings,min_warn_gap,alerts,problems,secs,weather,rate,seed
+A scenarios,agumbe_v30,Truck uphill meets car downhill,no_warning,default,200.0,2,2,1,0,0,0,0,0,,0,,0.5,,,
+A scenarios,agumbe_v30,Truck uphill meets car downhill,cautious,default,200.0,2,2,1,1,1,0,0,0,,1,,0.5,,,
+A scenarios,agumbe_v30,Truck uphill meets car downhill,v2v_no_rsu,default,200.0,2,2,1,0,0,0,0,1,199.0,0,,0.6,,,
+A scenarios,agumbe_v30,Truck uphill meets car downhill,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,199.0,0,,0.6,,,
+A scenarios,agumbe_v30,"Truck and bus, then a car",no_warning,default,200.0,3,3,2,1,2,0,0,0,,2,,0.7,,,
+A scenarios,agumbe_v30,"Truck and bus, then a car",cautious,default,200.0,3,3,2,0,0,0,0,0,,0,,0.7,,,
+A scenarios,agumbe_v30,"Truck and bus, then a car",v2v_no_rsu,default,200.0,3,3,2,0,0,0,0,2,194.0,0,,0.9,,,
+A scenarios,agumbe_v30,"Truck and bus, then a car",v2v_rsu,default,200.0,3,3,2,0,0,0,0,2,194.0,0,,0.8,,,
+A scenarios,agumbe_v30,Ambulance rushes downhill past a truck,no_warning,default,200.0,2,2,1,1,1,0,0,0,,1,,0.4,,,
+A scenarios,agumbe_v30,Ambulance rushes downhill past a truck,cautious,default,200.0,2,2,1,0,0,0,0,0,,0,,0.5,,,
+A scenarios,agumbe_v30,Ambulance rushes downhill past a truck,v2v_no_rsu,default,200.0,2,2,1,0,0,0,0,1,198.0,0,,0.5,,,
+A scenarios,agumbe_v30,Ambulance rushes downhill past a truck,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,198.0,0,,0.5,,,
+A scenarios,agumbe_v30,Two-wheeler and bus,no_warning,default,200.0,2,2,1,0,0,0,0,0,,0,,0.4,,,
+A scenarios,agumbe_v30,Two-wheeler and bus,cautious,default,200.0,2,2,1,0,0,0,0,0,,0,,0.4,,,
+A scenarios,agumbe_v30,Two-wheeler and bus,v2v_no_rsu,default,200.0,2,2,1,0,0,0,0,1,195.0,0,,0.4,,,
+A scenarios,agumbe_v30,Two-wheeler and bus,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,501.0,0,,0.5,,,
+A scenarios,agumbe_v30,Busy morning (6 vehicles),no_warning,default,200.0,6,6,9,1,3,3,3,0,,6,,1.4,,,
+A scenarios,agumbe_v30,Busy morning (6 vehicles),cautious,default,200.0,6,6,9,0,0,2,2,0,,2,,1.5,,,
+A scenarios,agumbe_v30,Busy morning (6 vehicles),v2v_no_rsu,default,200.0,6,6,9,0,0,2,2,9,195.0,2,,2.3,,,
+A scenarios,agumbe_v30,Busy morning (6 vehicles),v2v_rsu,default,200.0,6,6,9,0,0,2,2,9,194.0,2,,2.3,,,
+A scenarios,agumbe_v30,Convoy meets convoy (deadlock),no_warning,default,200.0,4,4,4,0,0,2,3,0,,3,,1.0,,,
+A scenarios,agumbe_v30,Convoy meets convoy (deadlock),cautious,default,200.0,4,4,4,0,0,4,4,0,,4,,1.0,,,
+A scenarios,agumbe_v30,Convoy meets convoy (deadlock),v2v_no_rsu,default,200.0,4,4,4,0,0,2,3,4,198.0,3,,1.4,,,
+A scenarios,agumbe_v30,Convoy meets convoy (deadlock),v2v_rsu,default,200.0,4,4,4,0,0,2,3,4,198.0,3,,1.6,,,
+A scenarios,agumbe_v30,Ambulance stuck behind a queue,no_warning,default,200.0,4,4,4,0,0,2,3,0,,3,,1.0,,,
+A scenarios,agumbe_v30,Ambulance stuck behind a queue,cautious,default,200.0,4,4,4,1,1,1,3,0,,4,,1.1,,,
+A scenarios,agumbe_v30,Ambulance stuck behind a queue,v2v_no_rsu,default,200.0,4,4,4,0,0,2,3,4,198.0,3,,1.3,,,
+A scenarios,agumbe_v30,Ambulance stuck behind a queue,v2v_rsu,default,200.0,4,4,4,0,0,2,3,4,198.0,3,,1.3,,,
+A scenarios,agumbe_v30,"Rush hour (8 vehicles, many deadlocks)",no_warning,default,200.0,8,8,16,1,1,9,9,0,,10,,1.8,,,
+A scenarios,agumbe_v30,"Rush hour (8 vehicles, many deadlocks)",cautious,default,200.0,8,8,16,0,0,11,11,0,,11,,1.8,,,
+A scenarios,agumbe_v30,"Rush hour (8 vehicles, many deadlocks)",v2v_no_rsu,default,200.0,8,8,16,0,0,4,4,16,194.0,4,,3.5,,,
+A scenarios,agumbe_v30,"Rush hour (8 vehicles, many deadlocks)",v2v_rsu,default,200.0,8,8,16,0,0,4,4,16,197.0,4,,3.9,,,
+B roads,devimane_to7.3km_v30,Ambulance rushes downhill past a truck,cautious,default,200.0,2,2,1,0,0,0,0,0,,0,,0.4,,,
+B roads,devimane_to7.3km_v30,"Rush hour (8 vehicles, many deadlocks)",cautious,default,200.0,8,8,15,1,1,9,10,0,,11,,1.4,,,
+B roads,charmadi_probe_to13km_v30,Ambulance rushes downhill past a truck,cautious,default,200.0,2,1,1,0,0,0,0,0,,0,,0.7,,,
+B roads,charmadi_probe_to13km_v30,"Rush hour (8 vehicles, many deadlocks)",cautious,default,200.0,8,4,16,0,0,12,14,0,,14,,2.6,,,
+C weather,agumbe_v30,Ambulance rushes downhill past a truck,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,198.0,0,,0.5,dry,,
+C weather,agumbe_v30,Ambulance rushes downhill past a truck,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,197.0,0,,0.5,rain,,
+C weather,agumbe_v30,Ambulance rushes downhill past a truck,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,193.0,0,,0.5,heavy rain,,
+C weather,agumbe_v30,Ambulance rushes downhill past a truck,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,198.0,0,,0.5,fog 100 m,,
+C weather,agumbe_v30,Ambulance rushes downhill past a truck,v2v_rsu,default,200.0,2,2,1,0,0,0,0,1,193.0,0,,0.5,heavy rain + fog,,
+D random,agumbe_v30,random 5/h,cautious,default,200.0,10,2,16,0,2,6,6,0,,8,,2.1,,5.0,1.0
+D random,agumbe_v30,random 5/h,cautious,default,200.0,8,3,9,0,2,2,3,0,,5,,1.5,,5.0,2.0
+D random,agumbe_v30,random 5/h,cautious,default,200.0,6,3,3,1,1,0,0,0,,1,,0.8,,5.0,3.0
+D random,agumbe_v30,random 10/h,cautious,default,200.0,18,2,58,2,6,10,10,0,,16,,5.1,,10.0,1.0
+D random,agumbe_v30,random 10/h,cautious,default,200.0,18,5,37,1,6,16,17,0,,22,,4.7,,10.0,2.0
+D random,agumbe_v30,random 10/h,cautious,default,200.0,14,8,33,1,6,6,6,0,,11,,2.5,,10.0,3.0
+D random,agumbe_v30,random 20/h,cautious,default,200.0,29,3,109,1,4,32,36,0,,40,,9.5,,20.0,1.0
+D random,agumbe_v30,random 20/h,cautious,default,200.0,43,7,163,1,13,76,78,0,,87,,12.2,,20.0,2.0
+D random,agumbe_v30,random 20/h,cautious,default,200.0,37,5,173,5,20,43,50,0,,67,,7.7,,20.0,3.0
+D random,agumbe_v30,random 30/h,cautious,default,200.0,49,3,288,1,8,111,117,0,,125,,17.2,,30.0,1.0
+D random,agumbe_v30,random 30/h,cautious,default,200.0,62,3,355,7,23,140,145,0,,165,,8.9,,30.0,2.0
+D random,agumbe_v30,random 30/h,cautious,default,200.0,54,1,256,1,7,123,128,0,,135,,13.4,,30.0,3.0

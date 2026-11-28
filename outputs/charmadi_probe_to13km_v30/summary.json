@@ -1,0 +1,59 @@
+{
+  "road": "charmadi_probe",
+  "synthetic": false,
+  "reported_up_to_km": 13.0,
+  "length_km": 13.0,
+  "hairpins": 12,
+  "blind_stretches": 39,
+  "blind_length_m": 11510.0,
+  "blind_share_pct": 88.5,
+  "has_elevation": true,
+  "assumptions": {
+    "spacing_m": 5.0,
+    "xy_smooth_sigma_m": 6.0,
+    "z_smooth_sigma_m": 25.0,
+    "curvature_half_window": 2,
+    "design_speed_kmh": 30.0,
+    "reaction_time_s": 2.5,
+    "friction": 0.38,
+    "eye_height_m": 1.2,
+    "object_height_m": 1.2,
+    "setback_m": 3.0,
+    "max_range_m": 250.0,
+    "use_vertical": true,
+    "hairpin_max_radius_m": 45.0,
+    "hairpin_min_turn_deg": 120.0
+  },
+  "sensitivity_to_setback": [
+    {
+      "setback_m": 2.0,
+      "blind_length_m": 12420.0,
+      "blind_share_pct": 95.5,
+      "stretches": 21
+    },
+    {
+      "setback_m": 3.0,
+      "blind_length_m": 11510.0,
+      "blind_share_pct": 88.5,
+      "stretches": 39
+    },
+    {
+      "setback_m": 5.0,
+      "blind_length_m": 9170.0,
+      "blind_share_pct": 70.5,
+      "stretches": 69
+    },
+    {
+      "setback_m": 8.0,
+      "blind_length_m": 6335.0,
+      "blind_share_pct": 48.7,
+      "stretches": 78
+    }
+  ],
+  "caveats": [
+    "Setback (hillside distance) is assumed, not measured.",
+    "Elevation comes from a coarse terrain model; crest results are tentative.",
+    "Reaction time and friction are textbook defaults; check against IRC:52 tables.",
+    "The first and last ~250 m of a stretch have unknown visibility beyond the ends."
+  ]
+}

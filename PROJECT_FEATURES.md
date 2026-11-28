@@ -1,0 +1,86 @@
+# ghat-v2x — full feature list (rebuilt from the code on 22 Nov 2026)
+
+Use this file to restart work with Claude: "Read PROJECT_FEATURES.md first."
+README.md covers work up to 20 Oct only; sections 7-10 below were added later (26 Oct - 21 Nov) and are NOT in README yet.
+Everything is simulation on assumed parameters. Road data (c) OpenStreetMap contributors (ODbL); elevation from Open-Meteo.
+
+## 1. Road download and analysis (ghat/osm.py, elevation.py, geometry.py, blindspots.py)
+- Download a ghat road from OpenStreetMap by **place + road ref** (e.g. NH 766E) or by **two lat,lon points** (reliable way).
+  Fixes: clear geocoder error, Overpass retries, simplify=False.
+- Elevation from Open-Meteo (~90 m model); falls back to bends-only if unreachable.
+- Per 5 m segment: curvature, gradient, visible distance each way (horizontal = hillside on inside of bend,
+  vertical = crest), with linear interpolation inside steps (fixes the old "20 m floor" artifact).
+- Blind = visible distance < stopping distance uphill + downhill. Hairpin detection.
+- Options: --speed, --setback (sensitivity 2/3/5/8 m printed), --z-smooth, --no-vertical, --to-km (cut after computing).
+- Outputs per road: blindspots.csv/.geojson, segments.csv, hairpins.csv, summary.json, map.png, profile.png.
+- Roads in project: agumbe, devimane (climb to 7.3 km), charmadi (probe, to 13 km), synthetic_ghat (test road, 8 hairpins).
+
+## 2. Assumed pull-outs (ghat/pullouts.py)
+- Rule: radius >= 150 m, clear sight both ways, run >= 15 m, >= 300 m apart. pullouts.csv + pullouts_map.png.
+
+## 3. Traffic simulator (ghat/sim.py)
+- One lane, two-way, 0.5 s step, fixed seed, Poisson arrivals or a hand-made schedule.
+- Vehicle types: car, two-wheeler (squeezes past), truck, bus (need pull-out >= 20 m), ambulance.
+- 4 warning modes: no_warning, cautious, v2v_no_rsu (300 m radio, blocked by blind road), v2v_rsu (roadside units, default at hairpins).
+- Yielding into pull-outs or reversing; deadlock warning at 60 s, deadlock at 180 s then creep past.
+- Logs meetings, near-misses, collisions, deadlocks, waits; time-space diagram.
+- Who yields: simulator default, priority.yaml, or Rule v2.
+
+## 4. priority.yaml (ghat/priority.py) — all "unverified vs IRC:SP:48"
+emergency_first -> smaller_convoy_yields (40 m gap) -> uphill_priority -> nearer_to_pullout_yields; keep_left (not modelled); hold_at_entry.
+
+## 5. Dataset + ML (ghat/dataset.py, scripts/make_dataset.py, train_models.py, ml_checks.py)
+- Each meeting labelled by **counterfactual replay** of every feasible action (who yields, which pull-out); cheapest = label.
+- 5,813 meetings on 3 roads; 1,659 with >= 2 feasible actions. Dataset for any road (resumable, parallel workers).
+- Logistic regression and XGBoost vs baselines: no clear win -> **honest negative result, ML stopped**. Label-stability checks.
+
+## 6. Rule v2 + explanation (ghat/explain.py)
+- decide(): ambulance first; else downhill yields; pull-out behind if feasible else ahead; else uphill yields. decide_v1 kept.
+- explain(): numbered plain-language steps (fixed template "chain of thought").
+- validate(): rejects an explanation that contradicts the decision or uses numbers not in the situation.
+- trust_check(): ignores implausible V2V messages (off road, speed out of range, older than 10 s, bad/non-finite field).
+
+## 7. Alerts and driver warnings (ghat/alerts.py, added 26 Oct)
+- Safety stats: vehicles collided, collisions warned vs unwarned, mean warning lead time, deadlock warnings.
+- Alerts ranked by severity: COLLISION / DEADLOCK / DEADLOCK WARNING / CLOSE CALL, each with an action instruction.
+- Driver warnings before meeting: "COLLISION MAY OCCUR IN x m", closing speed, time to contact, who should pull in,
+  "too late" flag when gap < combined stopping distance; shown on screen during playback.
+
+## 8. Newer V2X features in the simulator (27 Oct - 21 Nov)
+- **Minimum warning distance** (min_warn_m, slider, default 200 m design target): v2v drivers warned at least this far apart.
+- **Hold at entry**: a vehicle at a road end waits if warned of an oncoming vehicle (logged as holds).
+- **Queue relay** (queue_gap_m): a warned vehicle forwards the warning to the vehicle behind it (logged as relays).
+- **Radio realism** (21 Nov): message loss %, radio delay, extra delay per relay hop, radio tolerance through blind road.
+  Separate random stream, so traffic is identical when loss changes.
+- Presets incl. jams: convoy vs convoy, ambulance stuck behind a queue, jammed queue vs ambulance, rush hour (8 vehicles).
+
+## 9. Experiments and checks (scripts/)
+- compare_modes.py: 4 modes x many seeds, mean +/- SE.
+- vanet_experiments.py -> outputs/vanet_summary.md (Agumbe, 107 runs): E1 RSU layouts (none/hairpins/every 500 m/every 250 m),
+  E1b blind tolerance 100 m, E2 radio range 100-1000 m, E3 loss/delay/hop delay.
+  Findings: RSUs every 500 m -> 0 collisions; V2V-only warns only ~46 m ahead; radio range alone changes nothing
+  because the hillside (blind road) is the limit; with relay + 200 m target, 60% loss and 2 s delay still gave 0 collisions.
+- compare_model_vs_rules.py -> outputs/ml/model_vs_rules.md: leave-one-road-out + grouped 5-fold, bootstrap intervals over
+  simulated hours, paired difference vs rule v2. Rule v2 regret 289 s; logreg 271/259; no method clearly better than rule v2.
+- test_matrix.py -> outputs/test_matrix.csv: 96 runs (scenarios x roads x weather x random) checking invariants: 0 problems.
+- outputs/irc_check.md: pull-outs and hairpins vs IRC:52-2019 (passing places 2-3/km asked, model has 1.0-1.9/km;
+  hairpin inner radius >= 14 m asked, most modelled ones smaller; hairpin gaps >= 60 m all OK). SP:48 text not read.
+
+## 10. Streamlit app (app.py)
+Sidebar: road, warning system, who yields, RSU positions, my vehicles / random traffic, duration, seed, live weather,
+minimum warning distance, radio realism, add a new road (quick ghat finder, deeper discover by height gain + bends,
+"use my location", place name or two points), build dataset in background.
+Main: 1 choose vehicles (presets) -> 2 run / compare all 4 systems -> 2b comparison table + chart ->
+3 result: metrics, safety stats, alerts, driver warnings, relays/holds, animated map with play + speed, jump to meeting,
+plain-language log, time-space diagram, vehicle table, CSV download -> 4 explain a decision (from this run or saved dataset)
++ trust_check form.
+Other: weather.py (rain -> friction 0.30/0.25, fog -> sight cap), suggest.py, discover.py, geo/index.html (browser location).
+
+## 11. Tests
+76 unit tests in tests/ (geometry, pipeline, sim, dataset, explain, alerts, min-warn, radio, discover, suggest, weather).
+Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
+
+## 12. Housekeeping / open items
+- README.md needs sections 7-9 added.
+- Backups to tidy: app_*.bak, app_v1_backup.py, ghat/sim_*.bak, zz_demo_pack.tgz, zz_update.tgz, tmp_pack/, nested outputs/devimane/devimane.
+- Known limits: all simulated, assumed parameters, rules unverified vs IRC:SP:48, explanation is a template (LLM paraphrase = future work).

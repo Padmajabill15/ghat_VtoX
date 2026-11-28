@@ -1,0 +1,10 @@
+road,method,n,accuracy,regret_s
+devimane,majority,1030,0.466,300.4839
+devimane,logreg,1030,0.4981,260.5259
+devimane,xgboost,1030,0.5087,288.6373
+agumbe,majority,420,0.4,302.1433
+agumbe,logreg,420,0.5786,215.2372
+agumbe,xgboost,420,0.5667,237.7879
+charmadi,majority,209,0.5215,277.1851
+charmadi,logreg,209,0.4545,317.5111
+charmadi,xgboost,209,0.5024,284.8276
