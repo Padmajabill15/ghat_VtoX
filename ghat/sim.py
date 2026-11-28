@@ -17,6 +17,9 @@ Simplifications (say these out loud when quoting results):
   so they never block a vehicle that is reversing.
 - A stand-off where nobody moves for deadlock_s is counted as a deadlock and then cleared by both
   vehicles creeping past each other (stands in for real-world negotiation / shoulder use).
+- Jam limit: while a stand-off lasts, the vehicles stuck behind it form a jam. A vehicle that has not yet
+  entered and would join the jam more than jam_limit_m (default 2 km) behind the stand-off is told to take
+  a diversion and never enters (state "diverted"). Queued vehicles take jam_spacing_m each beyond their length.
 """
 import math
 from dataclasses import dataclass, field
@@ -53,6 +56,8 @@ class SimParams:
     heavy_min_pullout_m: float = 20.0
     deadlock_s: float = 180.0
     deadlock_warn_s: float = 60.0      # stand-off this long -> deadlock WARNING (before the deadlock itself)
+    jam_limit_m: float = 2000.0        # deadlock jam limit: arrivals beyond this far behind a stand-off are diverted (0 = off)
+    jam_spacing_m: float = 7.5         # gap per queued vehicle when measuring the jam at the entrance, ASSUMED
     creep_mps: float = 1.0             # speed when clearing a deadlock
     squeeze_kmh: float = 10.0          # two-wheeler passing speed
     two_wheeler_squeeze: bool = True
@@ -86,7 +91,7 @@ class Vehicle:
     a_max: float
     heavy: bool
     v: float = 0.0
-    state: str = "queue"       # queue / drive / to_pullout / in_pullout / done
+    state: str = "queue"       # queue / drive / to_pullout / in_pullout / done / diverted
     target: dict | None = None
     reverse: bool = False
     t_enter: float = math.nan
@@ -133,6 +138,7 @@ class Sim:
         self.rng_radio = np.random.default_rng(self.p.seed + 7919)   # separate stream: traffic is unchanged by loss
         self._due, self._qhops = {}, {}                  # (v, o) -> time a received warning takes effect; vid -> relay hops
         self.relays, self._qextra = [], {}             # queue relay: (t, follower, head, extra_m); vid -> metres behind queue head
+        self.diversions, self._standoff = [], {}       # jam-limit diversions; stand-off key -> (a, b)
         self.holds, self._held = [], set()             # entry holds: vehicles told to wait at a road end (min_warn_m)
 
     # ---------- set-up ----------
@@ -358,6 +364,7 @@ class Sim:
             rec0 = self._meeting(a, b)
             if math.isnan(rec0["t_deadlock_warn"]):
                 rec0["t_deadlock_warn"] = self.t
+            self._standoff[k] = (a, b)
         if stuck < self.p.deadlock_s:
             return
         rec = self._meeting(a, b)
@@ -368,6 +375,46 @@ class Sim:
             if v.state == "to_pullout":
                 self._release(v)
                 v.state = "drive"
+
+    def jam_lengths(self):
+        """Per direction: how far back (m) the jam behind an active stand-off reaches, incl. the entrance queue.
+        Returns {dir: (jam_m, standoff_pos_m)}; only directions with a stand-off appear."""
+        lane = self.lane()
+        live = {v.vid for v in lane}
+        out = {}
+        for k, (a, b) in list(self._standoff.items()):
+            if a.vid not in live or b.vid not in live or self.gap(a, b) < 0:
+                del self._standoff[k]                       # stand-off over: both gone or past each other
+                continue
+            for x in (a, b):
+                d, entry = x.dir, (0.0 if x.dir == 1 else self.L)
+                behind = [w for w in lane if w.dir == d and (x.pos - w.pos) * d > 0]
+                end = min((self.rear(w) * d for w in behind), default=self.rear(x) * d) * d
+                jam = abs(x.pos - end)
+                if self.queues[d]:
+                    jam = abs(x.pos - entry) + sum(v.length + self.p.jam_spacing_m for v in self.queues[d])
+                if jam > out.get(d, (-1, 0))[0]:
+                    out[d] = (jam, x.pos)
+        return out
+
+    def _divert(self):
+        """Jam limit: queued vehicles that would wait more than jam_limit_m behind a stand-off take a diversion."""
+        if not self.p.jam_limit_m or not self._standoff:
+            return
+        for d, (jam, at) in self.jam_lengths().items():
+            if jam <= self.p.jam_limit_m:
+                continue
+            entry = 0.0 if d == 1 else self.L
+            reach, keep = abs(at - entry), []
+            for v in self.queues[d]:
+                reach += v.length + self.p.jam_spacing_m
+                if reach > self.p.jam_limit_m:
+                    v.state = "diverted"
+                    self.diversions.append(dict(t=self.t, vid=v.vid, vtype=v.vtype, dir=d,
+                                                jam_m=round(float(reach), 1), standoff_m=round(float(at), 1)))
+                else:
+                    keep.append(v)
+            self.queues[d] = keep
 
     def _release(self, v):
         if v.target is not None and not v.target["end"] and v.target["occ"] == v.vid:
@@ -527,6 +574,7 @@ class Sim:
     def _sense(self):
         """First half of a step: arrivals, entries, awareness. Returns the context _act needs."""
         self._arrivals()
+        self._divert()
         self._entries()
         lane = self.lane()
         lead = {v.vid: self.leader(v, lane) for v in lane}
@@ -588,7 +636,9 @@ class Sim:
                 for v in self.vehicles]
         veh = pd.DataFrame(rows)
         meet = pd.DataFrame([dict(a=k[0], b=k[1], **r) for k, r in self.meetings.items()])
-        return veh, meet, summarize(veh, meet, self.mode)
+        summ = summarize(veh, meet, self.mode)
+        summ["diverted"] = len(self.diversions)
+        return veh, meet, summ
 
 
 def summarize(veh, meet, mode):

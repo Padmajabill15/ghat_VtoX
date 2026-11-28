@@ -572,12 +572,15 @@ if res and res["road"] == name:
     k[3].metric("Collisions", summ["collisions"])
     k[4].metric("Deadlocks", summ["deadlocks"])
     k[5].metric("Mean wait (s)", "none finished" if pd.isna(summ["mean_wait_s"]) else summ["mean_wait_s"])
-    if summ["vehicles_done"] < len(veh):
+    if summ.get("diverted"):
+        st.warning(f"{summ['diverted']} vehicle(s) took a diversion: the jam behind a deadlock grew past "
+                   f"{sim.p.jam_limit_m / 1000:g} km, so they were warned before entering the ghat road.")
+    if summ["vehicles_done"] + summ.get("diverted", 0) < len(veh):
         st.caption("Some vehicles had not reached the end when the time ran out. Raise Duration in the sidebar.")
 
     # ---- statistics, warnings and the action to take
     S = make_stats(meet, veh)
-    alert_list = make_alerts(meet, veh)
+    alert_list = make_alerts(meet, veh, getattr(sim, "diversions", []), sim.p.jam_limit_m)
     st.markdown("#### Safety statistics")
     g = st.columns(6)
     g[0].metric("Vehicles collided", S["vehicles_collided"], help="Distinct vehicles involved in a collision.")
@@ -598,7 +601,7 @@ if res and res["road"] == name:
         box_(f"### {top['headline']}\n\n**{top['action']}**\n\n{top['detail']}")
         with st.expander(f"All alerts and actions ({len(alert_list)})", expanded=len(alert_list) > 1):
             for a_ in sorted(alert_list, key=lambda r: r["t"]):
-                icon = {"collision": "🛑", "deadlock": "⛔", "deadlock_warning": "⚠️", "near_miss": "🟠"}[a_["kind"]]
+                icon = {"collision": "🛑", "deadlock": "⛔", "deadlock_warning": "⚠️", "near_miss": "🟠", "diversion": "↪️"}[a_["kind"]]
                 st.markdown(f"{icon} **{a_['t']:.0f} s: {a_['headline']}**  \n**Action:** {a_['action']}  \n{a_['detail']}")
     else:
         st.success("No alerts: nothing needed an emergency action in this run.")

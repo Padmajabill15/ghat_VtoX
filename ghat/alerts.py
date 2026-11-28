@@ -54,10 +54,20 @@ def _name(veh, v):
     return f"{r.vtype.replace('_', ' ')} #{int(v)} ({'uphill' if r.uphill else 'downhill'})"
 
 
-def alerts(meet, veh):
-    """One alert per collision, deadlock or near-miss, most severe first.
-    Each: dict(t, level, kind, headline, action, detail). `action` is the instruction shown in bold."""
+def alerts(meet, veh, diversions=None, jam_limit_m=2000.0):
+    """One alert per collision, deadlock or near-miss (plus one per jam-limit diversion episode), most severe first.
+    Each: dict(t, level, kind, headline, action, detail). `action` is the instruction shown in bold.
+    diversions: Sim.diversions rows (t, vid, vtype, dir, jam_m, standoff_m)."""
     out = []
+    groups = {}
+    for r in diversions or []:                      # one alert per (direction, stand-off position)
+        groups.setdefault((r["dir"], r["standoff_m"]), []).append(r)
+    for (d, at), rs in groups.items():
+        names = ", ".join(_name(veh, r["vid"]) for r in rs)
+        out.append(dict(t=float(rs[0]["t"]), level=2, kind="diversion",
+                        headline=f"JAM OVER {jam_limit_m / 1000:g} KM behind the stand-off at km {at / 1000:.2f}",
+                        action="TAKE THE DIVERSION: do not enter this ghat road, use the other route.",
+                        detail=f"{len(rs)} vehicle(s) still waiting to enter were told to divert before entering: {names}."))
     for m in meet.itertuples():
         a, b = _name(veh, m.a), _name(veh, m.b)
         where = f"km {m.s_m / 1000:.2f}"
