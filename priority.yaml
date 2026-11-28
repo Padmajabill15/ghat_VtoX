@@ -6,7 +6,7 @@
 # A yield option is only ever chosen if it is physically possible (free, long-enough pull-out;
 # reverse path not blocked).
 
-order: [emergency_first, smaller_convoy_yields, uphill_priority, nearer_to_pullout_yields]
+order: [emergency_first, smaller_convoy_yields, uphill_priority, keep_left, nearer_to_pullout_yields]
 
 rules:
   emergency_first:
@@ -36,7 +36,9 @@ rules:
   keep_left:
     enabled: true
     status: "unverified vs IRC:SP:48"
-    text: "Pull-outs are on the left. NOT MODELLED: the simulator is 1-D, so it has no effect."
+    text: >
+      Prefer the vehicle that has the pull-out on its LEFT (no cutting across the road; India drives on the
+      left). Each pull-out has a side: a 'left_of' column in pullouts.csv if present, else ASSUMED alternating.
 
   hold_at_entry:
     enabled: true

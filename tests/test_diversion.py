@@ -43,6 +43,23 @@ class TestDiversion(unittest.TestCase):
         al = [a for a in alerts(meet, veh, s.diversions) if a["kind"] == "diversion"]
         self.assertTrue(al and "TAKE THE DIVERSION" in al[0]["action"])
 
+    def test_diverted_wait_includes_detour(self):
+        s, (veh, _, summ) = self.run_sim(2000.0)
+        div = veh[veh.state == "diverted"]
+        self.assertTrue(((div.wait_s - (div.t_divert - div.t_arrive) - s.p.detour_s).abs() < 1e-9).all())
+        self.assertFalse(pd.isna(summ["mean_wait_s"]))      # diverted vehicles count in the mean wait
+
+    def test_standoff_starts_before_deadlock_warning(self):
+        s = Sim(self.road, NO_PO, SimParams(duration_s=900), schedule=SCHED)
+        first = None
+        for _ in range(1800):
+            s.step()
+            if s._standoff and first is None:
+                first = s.t
+        warn = s.results()[1].t_deadlock_warn.min()
+        self.assertIsNotNone(first)
+        self.assertLess(first, warn)
+
     def test_limit_off(self):
         _, (_, _, summ) = self.run_sim(0.0)
         self.assertEqual(summ["diverted"], 0)

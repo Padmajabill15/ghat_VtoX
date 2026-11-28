@@ -50,6 +50,46 @@ def choose_pullouts(road, min_radius_m=150.0, min_len_m=15.0, min_spacing_m=300.
     return df
 
 
+def irc_pullouts(road, pullouts, hairpins=None, per_km=2.0, length_m=30.0):
+    """'What if the road met IRC:52' (ASSUMED reading): a passing place at every hairpin (a hairpin built to IRC
+    is widened, so two vehicles can pass there) and extra passing places so there are at least per_km per km.
+    Added rows get irc_added=True. Sight distance is NOT changed: hairpins stay as blind as before."""
+    po = pullouts.copy()
+    po["irc_added"] = False
+    rows = [] if po.empty else [(float(a), float(b)) for a, b in zip(po.s_start_m, po.s_end_m)]
+    added = []
+
+    def free(a, b):
+        return all(b + 20 < x or a - 20 > y for x, y in rows + added)
+
+    for h in (hairpins.itertuples() if hairpins is not None and len(hairpins) else []):
+        mid = (float(h.s_start_m) + float(h.s_end_m)) / 2
+        a, b = max(0.0, mid - length_m / 2), min(road.length, mid + length_m / 2)
+        if free(a, b):
+            added.append((a, b))
+    gap = 1000.0 / per_km
+    while True:                                          # split the longest gap until every gap <= 1000/per_km
+        pts = sorted([0.0] + [(a + b) / 2 for a, b in rows + added] + [road.length])
+        gaps = [(pts[i + 1] - pts[i], pts[i]) for i in range(len(pts) - 1)]
+        g, start = max(gaps)
+        if g <= gap:
+            break
+        mid = start + g / 2
+        added.append((max(0.0, mid - length_m / 2), min(road.length, mid + length_m / 2)))
+    if added:
+        new = pd.DataFrame(added, columns=["s_start_m", "s_end_m"])
+        new["s_mid_m"] = (new.s_start_m + new.s_end_m) / 2
+        new["length_m"] = new.s_end_m - new.s_start_m
+        i = road.idx(new.s_mid_m.to_numpy())
+        new["x"] = road.df.x.to_numpy()[i] if "x" in road.df else np.nan
+        new["y"] = road.df.y.to_numpy()[i] if "y" in road.df else np.nan
+        new["assumed"], new["irc_added"] = True, True
+        po = new if po.empty else pd.concat([po, new], ignore_index=True)
+    po = po.sort_values("s_start_m").reset_index(drop=True)
+    po["id"] = range(1, len(po) + 1)
+    return po
+
+
 def save_pullouts(road, pullouts, out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)

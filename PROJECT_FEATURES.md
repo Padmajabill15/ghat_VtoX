@@ -84,3 +84,17 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
 - README.md needs sections 7-9 added.
 - Backups to tidy: app_*.bak, app_v1_backup.py, ghat/sim_*.bak, zz_demo_pack.tgz, zz_update.tgz, tmp_pack/, nested outputs/devimane/devimane.
 - Known limits: all simulated, assumed parameters, rules unverified vs IRC:SP:48, explanation is a template (LLM paraphrase = future work).
+
+## 13. Jam limit, diversion, keep_left, IRC option, AI wording (28 Nov 2026)
+- **Jam limit + diversion** (sim.py): a stand-off starts when two facing vehicles stand still 10 s (jam_after_s).
+  Jam = all vehicles behind it. A vehicle at the entrance that would join the jam > jam_limit_m (2 km) behind is
+  told to take the other route and never enters (state "diverted", Sim.diversions). Its wait = time at the
+  entrance + detour_s (ASSUMED 15 min); counted in mean_wait_s. Summary has "diverted". Alert kind "diversion".
+- App: sidebar "Jam limit and diversion" (0.5-5 km, detour 0-60 min); preset "Long jam -> diversion (44 vehicles)".
+- **keep_left** (priority.yaml, now modelled): prefer the vehicle with the pull-out on its left. Side from a
+  'left_of' column in pullouts.csv, else ASSUMED alternating by id.
+- **IRC:52 option** (pullouts.irc_pullouts, sidebar checkbox): passing place at every hairpin + at least 2/km.
+  Sight unchanged. Agumbe: 11 -> 31 passing places; 2-seed check mean wait 76 s -> 24 s.
+- **AI wording** (explain.paraphrase): local Ollama model rewords the template; shown only if validate() passes,
+  else template kept. App checkbox in "explain a decision". Setup: install Ollama, `ollama pull llama3.2:1b`.
+- Tests: tests/test_diversion.py, tests/test_irc_keepleft_ai.py.

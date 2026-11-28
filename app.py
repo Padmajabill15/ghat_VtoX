@@ -23,10 +23,11 @@ import streamlit.components.v1 as components
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import MODES, VTYPES, Sim, SimParams  # noqa: E402
 from ghat.alerts import _name as veh_name, alerts as make_alerts, driver_warnings, stats as make_stats  # noqa: E402
 from ghat.dataset import DatasetSim, features  # noqa: E402
-from ghat.explain import decide, explain, trust_check, validate  # noqa: E402
+from ghat.explain import paraphrase, decide, explain, trust_check, validate  # noqa: E402
 from ghat.sim_road import load_road  # noqa: E402
 from ghat.weather import fetch_weather, weather_to_params  # noqa: E402
 from ghat.discover import discover  # noqa: E402
@@ -54,6 +55,9 @@ PRESETS = {
     "Rush hour (8 vehicles, many deadlocks)": [("car", "UP", 0), ("truck", "UP", 40), ("bus", "UP", 80), ("car", "UP", 120),
                                                ("car", "DOWN", 0), ("truck", "DOWN", 30), ("bus", "DOWN", 70),
                                                ("truck", "DOWN", 110)],
+    "Long jam -> diversion (44 vehicles)": [("truck", "UP", 0), ("bus", "UP", 20), ("truck", "DOWN", 0), ("bus", "DOWN", 20)]
+                                           + [(["car", "car", "truck", "bus"][i % 4], "UP" if i % 2 else "DOWN", 300 + 30 * i)
+                                              for i in range(40)],
     "Start empty (build your own)": [("car", "UP", 0)],
 }
 PRESET_NOTES = {
@@ -66,6 +70,9 @@ PRESET_NOTES = {
     "Ambulance stuck behind a queue": "Does the emergency vehicle get through, and does the queue lock up?",
     "Jammed queue meets an oncoming ambulance": "A bunched-up queue climbs; the vehicles behind the first one are warned by relay, earlier than the head.",
     "Rush hour (8 vehicles, many deadlocks)": "Dense traffic: many stand-offs; look at the deadlock warnings and statistics.",
+    "Long jam -> diversion (44 vehicles)": "Two convoys lock up mid-road while 40 more vehicles keep arriving. Once the jam "
+                                           "is longer than the jam limit (sidebar, default 2 km), new arrivals are told to "
+                                           "take the other route before entering. Use Duration 2400 s or more.",
     "Start empty (build your own)": "Add your own vehicles in the table.",
 }
 BLIND_RED = "#d03b3b"
@@ -291,6 +298,14 @@ with st.sidebar:
     st.header("Setup")
     name = st.selectbox("Road", list(roads))
     road, po, hp = load(str(roads[name]))
+    irc = st.checkbox("What if the road met IRC:52 (more passing places)", key="irc",
+                      help="Adds an ASSUMED passing place at every hairpin (an IRC hairpin is widened) and more passing "
+                           "places so there are at least 2 per km. Sight distance is not changed.")
+    if irc:
+        n0_ = len(po)
+        po = irc_pullouts(road, po, hp)
+        st.caption(f"Passing places: {n0_} -> {len(po)} ({n0_ / road.length * 1000:.1f} -> "
+                   f"{len(po) / road.length * 1000:.1f} per km).")
     mode = st.selectbox("Warning system", MODES, index=3)
     st.caption(MODE_TEXT[mode])
     priority = st.checkbox("Use the priority rules (priority.yaml)", value=False,
@@ -342,6 +357,13 @@ with st.sidebar:
                    "not the blind-spot map or the dataset.")
     wx = dict(wx or {}, min_warn_m=float(min_warn), queue_gap_m=200.0 if min_warn else 0.0, p_loss=float(p_loss),
               delay_s=float(delay_s), hop_delay_s=float(hop_s), radio_blind_tol_m=float(blind_tol))
+    with st.expander("Jam limit and diversion"):
+        jam_km = st.slider("Divert vehicles when the jam is longer than (km)", 0.5, 5.0, 2.0, step=0.5, key="jam_km",
+                           help="Vehicles that would wait further back than this behind a stand-off are told to take "
+                                "the other route before entering.")
+        detour_min = st.slider("The other route takes this much longer (min)", 0, 60, 15, step=5, key="detour_min",
+                               help="ASSUMED. Added to a diverted vehicle's wait, so a diversion is not free.")
+    wx = dict(wx, jam_limit_m=jam_km * 1000.0, detour_s=detour_min * 60.0)
     rate = st.slider("Vehicles/hour each way (random traffic)", 2, 30, 10) if scenario == "Random traffic" else 0
 
     with st.expander("Add a new road (slow, needs internet)"):
@@ -573,8 +595,9 @@ if res and res["road"] == name:
     k[4].metric("Deadlocks", summ["deadlocks"])
     k[5].metric("Mean wait (s)", "none finished" if pd.isna(summ["mean_wait_s"]) else summ["mean_wait_s"])
     if summ.get("diverted"):
-        st.warning(f"{summ['diverted']} vehicle(s) took a diversion: the jam behind a deadlock grew past "
-                   f"{sim.p.jam_limit_m / 1000:g} km, so they were warned before entering the ghat road.")
+        st.warning(f"{summ['diverted']} vehicle(s) took a diversion: the jam behind a stand-off grew past "
+                   f"{sim.p.jam_limit_m / 1000:g} km, so they were warned before entering the ghat road. Each one's "
+                   f"wait includes the {sim.p.detour_s / 60:g} min longer route (assumed).")
     if summ["vehicles_done"] + summ.get("diverted", 0) < len(veh):
         st.caption("Some vehicles had not reached the end when the time ran out. Raise Duration in the sidebar.")
 
@@ -775,6 +798,15 @@ with st.expander("Rule-based who-yields decision and explanation"):
             st.success("checked: matches the rule and the feasible options")
         else:
             st.error("check failed: " + "; ".join(problems))
+        if st.checkbox("Reword it with a local AI model (Ollama, optional)", key="exp_ai",
+                       help="Needs Ollama running on this computer (ollama pull llama3.2:1b). The AI text is shown only "
+                            "if it passes the same check; otherwise the template text is kept."):
+            with st.spinner("Asking the local AI model..."):
+                txt_, src_, why_ = paraphrase(steps, r, act)
+            if src_ == "ai":
+                st.info("**AI wording (passed the check):** " + txt_)
+            else:
+                st.warning("Kept the template text: " + "; ".join(why_))
         if "label" in r.index:
             best = r.label.replace("_", " ")
             cost_rule = r[f"cost_{act}"] if act else float("nan")

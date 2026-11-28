@@ -206,3 +206,47 @@ def trust_check(message, road, now=None):
     if now - ts > MAX_AGE_S:
         return False, "timestamp too old"
     return True, "ok"
+
+
+# ---------- optional AI rewording (checked by validate) ----------
+PARAPHRASE_PROMPT = (
+    "Rewrite these steps for a driver in short, simple English (one short paragraph). Rules: keep the letters A "
+    "and B exactly as they are; keep who gives way and which pull-out (ahead/behind); do not add, round or change "
+    "any number; do not add new facts. Steps:\n{steps}\nRewritten text:")
+
+
+def ollama_llm(model=None, url=None, timeout=60):
+    """Return a function prompt -> text that asks a local Ollama server (https://ollama.com, free, offline).
+    Model from GHAT_LLM_MODEL (default llama3.2:1b), server from OLLAMA_URL (default http://localhost:11434)."""
+    import json
+    import os
+    import urllib.request
+    model = model or os.environ.get("GHAT_LLM_MODEL", "llama3.2:1b")
+    url = (url or os.environ.get("OLLAMA_URL", "http://localhost:11434")).rstrip("/") + "/api/generate"
+
+    def ask(prompt):
+        body = json.dumps({"model": model, "prompt": prompt, "stream": False,
+                           "options": {"temperature": 0.2}}).encode()
+        req = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())["response"].strip()
+    return ask
+
+
+def paraphrase(steps, row, action, llm=None, tries=2):
+    """Ask a language model to reword the template steps, then CHECK the result with validate().
+    Returns (text, source, problems). source = "ai" if a reworded text passed the check, else "template"
+    (the fixed template text is returned when the model is unreachable or every try fails the check)."""
+    template = " ".join(s["text"] for s in steps)
+    llm = llm or ollama_llm()
+    prompt = PARAPHRASE_PROMPT.format(steps="\n".join(f"- {s['text']}" for s in steps))
+    problems = []
+    for _ in range(tries):
+        try:
+            text = llm(prompt)
+        except Exception as e:  # no server, no model, timeout
+            return template, "template", [f"language model not reachable: {str(e)[:120]}"]
+        ok, problems = validate(text, row, action)
+        if ok and text:
+            return text, "ai", []
+    return template, "template", problems

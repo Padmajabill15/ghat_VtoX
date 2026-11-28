@@ -59,6 +59,8 @@ class Priority:
                         uphill = y.dir == sim.up_dir
                         exception = uphill and not rev and only_rev[o.vid]   # downhill past its last pull-out
                         key.append(int(uphill and not exception))
+                    elif name == "keep_left":
+                        key.append(int(not po["end"] and po.get("left_of", y.dir) != y.dir))   # 1 = pull-out on its right
                     elif name == "nearer_to_pullout_yields":
                         key.append(cost)
                 key += [cost, y.vid]
