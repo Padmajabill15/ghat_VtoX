@@ -123,7 +123,11 @@ const cv=document.getElementById('c'), cx=cv.getContext('2d');
 let W=0; function size(){W=cv.clientWidth; cv.width=W*devicePixelRatio; cv.height=H*devicePixelRatio; cv.style.height=H+'px'; cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);} size(); addEventListener('resize',()=>{size();draw();});
 const L=D.L, UP=D.up, O=s=>UP==1?s:L-s;            // metres from the BOTTOM entrance (left of screen)
 const prof=D.prof.map(([s,z])=>[O(s),z]).sort((a,b)=>a[0]-b[0]);
-const zs=prof.map(p=>p[1]), zmin=Math.min(...zs), zmax=Math.max(...zs)+1e-6;
+const zs=prof.map(p=>p[1]); let zmin=Math.min(...zs), zmax=Math.max(...zs)+1e-6; const ZMIN=zmin, ZMAX=zmax;
+function zrange(){ // height scale fitted to the visible stretch when zoomed (eased, so it does not jump)
+  const a=ctr-span/2,b=ctr+span/2;let lo=1e9,hi=-1e9;for(const [x,z] of prof){if(x>=a-50&&x<=b+50){lo=Math.min(lo,z);hi=Math.max(hi,z);}}
+  if(span>=L||lo>hi){lo=ZMIN;hi=ZMAX;} const need=Math.max(span*0.1,12); if(hi-lo<need){const m=(hi+lo)/2;lo=m-need/2;hi=m+need/2;}
+  zmin+=(lo-zmin)*0.15; zmax+=(hi-zmax)*0.15;}
 function zAt(x){let lo=0,hi=prof.length-1; if(x<=prof[0][0])return prof[0][1]; if(x>=prof[hi][0])return prof[hi][1];
   while(hi-lo>1){const m=(lo+hi)>>1; if(prof[m][0]<=x)lo=m; else hi=m;} const [x0,z0]=prof[lo],[x1,z1]=prof[hi]; return z0+(z1-z0)*(x-x0)/(x1-x0||1);}
 let span=L, ctr=L/2; const PADX=110, TOP=70, BOT=95;
@@ -145,11 +149,11 @@ D.ev.forEach(e=>{
   if(e.tdl!=null) EV.push({t:e.tdl,dur:10,ids:[e.a,e.b],kind:'stuck',txt:'⛔ deadlock: creeping past',log:'Deadlock: '+nm(e.a)+' and '+nm(e.b)+' creep past each other'});
   if(e.col) EV.push({t:(e.tc!=null?e.tc:e.t),dur:12,ids:[e.a,e.b],kind:'crash',txt:'💥 COLLISION',log:'COLLISION: '+nm(e.a)+' and '+nm(e.b)});
 });
-D.div.forEach(d=>EV.push({t:d.t,dur:9,ids:[d.id],kind:'div',txt:'↪ jam > '+D.jam_km+' km: other route',log:nm(d.id)+' is told the jam is '+(d.jam/1000).toFixed(1)+' km long and takes the other route'}));
+D.div.forEach(d=>EV.push({t:d.t,dur:20,ids:[d.id],kind:'div',txt:'↪ jam > '+D.jam_km+' km: other route',log:nm(d.id)+' is told the jam is '+(d.jam/1000).toFixed(1)+' km long and takes the other route'}));
 D.holds.forEach(h=>EV.push({t:h.t,dur:6,ids:[h.id],kind:'hold',txt:'✋ wait: vehicle coming',log:nm(h.id)+' is told to wait at the entrance'}));
 EV.sort((a,b)=>a.t-b.t);
 // ---------- vehicle state at time T ----------
-function st(v,t){const i=(t-v.t0)/D.dt; if(i<0)return null; const n=v.p.length; if(i>n-1+0.999){ if(v.s[n-1]==='x'){const k=t-(v.t0+(n-1)*D.dt); return k<12?{pos:v.p[n-1],s:'x',k}:null;} return null;}
+function st(v,t){const i=(t-v.t0)/D.dt; if(i<0)return null; const n=v.p.length; if(i>n-1+0.999){ if(v.s[n-1]==='x'){const k=t-(v.t0+(n-1)*D.dt); return k<22?{pos:v.p[n-1],s:'x',k}:null;} return null;}
   const a=Math.min(Math.floor(i),n-1), b=Math.min(a+1,n-1), f=Math.min(i-a,1);
   const s=v.s[a]; if(s==='x'){return {pos:v.p[a],s:'x',k:t-(v.t0+a*D.dt)};}
   return {pos:v.p[a]+(v.p[b]-v.p[a])*f,s,r:v.r[a]==='1'};}
@@ -171,15 +175,17 @@ function vehicle(type,up,alpha){ // local frame: facing +x, wheels at y=0
   else {cx.fillStyle=tint;cx.beginPath();cx.moveTo(-13,-3);cx.lineTo(-12,-9);cx.lineTo(-6,-10);cx.lineTo(-2,-15);cx.lineTo(7,-15);cx.lineTo(11,-10);cx.lineTo(14,-9);cx.lineTo(14,-3);cx.closePath();cx.fill();cx.stroke();
     cx.fillStyle='#d8f0ff';cx.fillRect(-1,-13,4,3);cx.fillRect(5,-13,4,3);wheel(-7,-1,3.4);wheel(8,-1,3.4);}
   cx.globalAlpha=1;}
+const SC=()=>span<=800?1.7:(span<=2100?1.3:1);
 function place(x,lane){ // lane: -1 uphill lane (above), +1 downhill lane (below), +/-2 pull-out bays
-  const a=ang(x), off=lane*8; return {x:X(x)-Math.sin(a)*off, y:Y(x)+Math.cos(a)*off, a};}
+  const a=ang(x), off=lane*8*SC(); return {x:X(x)-Math.sin(a)*off, y:Y(x)+Math.cos(a)*off, a};}
 let used=[];function bubble(x,y,txt,kind){cx.font='600 12px Inter,system-ui';const w=cx.measureText(txt).width+14;let bx=Math.min(Math.max(x-w/2,4),W-w-4),by=y-44;
-  while(used.some(u=>bx<u[0]+u[2]&&bx+w>u[0]&&Math.abs(by-u[1])<22))by-=24; used.push([bx,by,w]);
+  while(used.some(u=>bx<u[0]+u[2]&&bx+w>u[0]&&Math.abs(by-u[1])<22))by-=24; if(by<24){by=y+30;while(used.some(u=>bx<u[0]+u[2]&&bx+w>u[0]&&Math.abs(by-u[1])<22))by+=24;} used.push([bx,by,w]);
+  const tip=by<y?[by+20,by+28]:[by,by-8];
   const c={warn:['#fff5dc','#d4a017'],yield:['#e6f2ea','#1f7a4d'],near:['#fff1e6','#e07b1a'],stuck:['#fde9e7','#c62828'],crash:['#c62828','#7f0000'],div:['#e8f0ff','#2a78d6'],hold:['#f1f1f1','#666'],info:['#f3ecff','#7b4bd6']}[kind]||['#fff','#999'];
-  cx.fillStyle=c[0];cx.strokeStyle=c[1];cx.lineWidth=1.5;rr(bx,by,w,20,9);cx.fill();cx.stroke();cx.beginPath();cx.moveTo(x-5,by+20);cx.lineTo(x,by+28);cx.lineTo(x+5,by+20);cx.fill();
+  cx.fillStyle=c[0];cx.strokeStyle=c[1];cx.lineWidth=1.5;rr(bx,by,w,20,9);cx.fill();cx.stroke();cx.beginPath();cx.moveTo(x-5,tip[0]);cx.lineTo(x,tip[1]);cx.lineTo(x+5,tip[0]);cx.fill();
   cx.fillStyle=kind==='crash'?'#fff':'#222';cx.fillText(txt,bx+7,by+14);}
 function draw(){
-  cx.clearRect(0,0,W,H);
+  zrange(); cx.clearRect(0,0,W,H);
   const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#dff0ff');g.addColorStop(1,'#f7fbff');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   const x0=ctr-span/2, x1=ctr+span/2, step=span/600;
   // hill
@@ -204,12 +210,13 @@ function draw(){
   const pos={}, qcount={b:0,t:0};
   D.veh.forEach(v=>{const s=st(v,T);if(!s)return;const up=v.dir==UP;let px,py,a,alpha=1;
     if(s.s==='q'||s.s==='x'){const bottom=(O(s.pos)<L/2), k=bottom?qcount.b++:qcount.t++;const ex=X(bottom?0:L),ey=Y(bottom?0:L), sg=bottom?-1:1;
-      if(s.s==='x'){const f=Math.min(s.k/10,1);px=ex+sg*(20+75*f)+sg*0;py=ey+(H-30-ey)*f;a=bottom?Math.PI*0.75:Math.PI*0.25;alpha=1-f*0.6;}
+      if(s.s==='x'){const f=Math.min(s.k/20,1);px=ex+sg*(20+75*f)+sg*0;py=ey+(H-30-ey)*f;a=bottom?Math.PI*0.75:Math.PI*0.25;alpha=1-f*0.6;}
       else{px=ex+sg*(28+k*34);py=ey+4;a=0;}
-      if(px<-30||px>W+30)return;cx.save();cx.translate(px,py);cx.rotate(a);if(!up&&s.s!=='x')cx.scale(-1,1);if(s.s==='x'&&bottom)cx.scale(-1,1);vehicle(v.type,up,alpha);cx.restore();pos[v.id]=[px,py];return;}
+      if(px<-30||px>W+30)return;cx.save();cx.translate(px,py);cx.rotate(a);cx.scale(SC(),SC());if(!up&&s.s!=='x')cx.scale(-1,1);if(s.s==='x'&&bottom)cx.scale(-1,1);vehicle(v.type,up,alpha);cx.restore();pos[v.id]=[px,py];return;}
     const x=O(s.pos);if(x<x0-30||x>x1+30)return;const lane=(s.s==='i')?(up?-2.6:2.6):(up?-1:1);const q=place(x,lane);
-    cx.save();cx.translate(q.x,q.y);cx.rotate(q.a);if(!up)cx.scale(-1,1);if(s.r)cx.scale(-1,1);vehicle(v.type,up,1);cx.restore();pos[v.id]=[q.x,q.y];
-    if(span<=2100){cx.fillStyle='#333';cx.font='10px Inter,system-ui';cx.fillText('#'+v.id,q.x-6,q.y+(up?-20:28));}});
+    cx.save();cx.translate(q.x,q.y);cx.rotate(q.a);cx.scale(SC(),SC());if(!up)cx.scale(-1,1);vehicle(v.type,up,1);cx.restore();pos[v.id]=[q.x,q.y-(SC()-1)*14];
+    if(s.r){cx.fillStyle='#1f7a4d';cx.font='700 11px Inter,system-ui';cx.fillText('◀ reversing',q.x-30,q.y+(up?-26:34)*SC());}
+    if(span<=2100){cx.fillStyle='#333';cx.font='10px Inter,system-ui';cx.fillText('#'+v.id,q.x-6,q.y+(up?-20:28)*SC());}});
   // bubbles for active events
   let lastEv=null; used=[];
   EV.forEach(e=>{if(T<e.t||T>e.t+e.dur)return;lastEv=e;const p=e.ids.map(i=>pos[i]).filter(Boolean);if(!p.length)return;
@@ -219,7 +226,8 @@ function draw(){
   cx.fillStyle='#1b3d33';cx.font='700 13px Inter,system-ui';cx.fillText('⬅ bottom (uphill start)',8,18);const tx='top (downhill start) ➡';cx.fillText(tx,W-cx.measureText(tx).width-8,18);
   cx.font='11px Inter,system-ui';cx.fillStyle='#555';cx.fillText('red road = blind stretch · green bays = pull-outs · ↺ hairpin'+(D.rsu.length?' · 📡 roadside unit':'')+' · blue = uphill, orange = downhill',8,H-6);
   // log
-  const past=EV.filter(e=>e.t<=T);const le=past[past.length-1];document.getElementById('log').textContent=le?(fmt(le.t)+'  '+le.log):'Press Play. Vehicles enter from both ends.';
+  const past=EV.filter(e=>e.t<=T);const RANK={crash:7,stuck:6,div:5,near:4,yield:3,warn:2,hold:1,info:0};
+  const rec=past.filter(e=>T-e.t<10);const le=rec.length?rec.reduce((a,b)=>RANK[b.kind]>=RANK[a.kind]?b:a):past[past.length-1];document.getElementById('log').textContent=le?(fmt(le.t)+'  '+le.log):'Press Play. Vehicles enter from both ends.';
 }
 function fmt(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
 function followTarget(){if(!follow||span>=L)return;const live=EV.filter(e=>e.t<=T&&T<=e.t+e.dur);let id=null;if(live.length)id=live[live.length-1].ids[0];
