@@ -1,0 +1,333 @@
+"""Cross-verify every implemented feature on the PSEUDO dataset (data/pseudo/, made by make_pseudo_dataset.py).
+
+    python scripts/verify_pseudo.py
+
+Each check is HARD (must hold by design; a failure means a bug) or TREND (what we expect to see on average;
+reported honestly, not forced). Writes outputs/pseudo_verification/{checks.csv, scenario_results.csv, report.md}.
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from ghat import anim  # noqa: E402
+from ghat.alerts import alerts, driver_warnings  # noqa: E402
+from ghat.explain import decide, explain, paraphrase, trust_check, validate  # noqa: E402
+from ghat.pullouts import irc_pullouts  # noqa: E402
+from ghat.sim import Sim, SimParams  # noqa: E402
+from ghat.sim_road import load_road  # noqa: E402
+from ghat.weather import weather_to_params  # noqa: E402
+
+DATA, RD = ROOT / "data" / "pseudo", ROOT / "outputs" / "pseudo_ghat_v30"
+OUT = ROOT / "outputs" / "pseudo_verification"
+CHECKS = []
+
+
+def check(feature, name, ok, detail, kind="HARD"):
+    CHECKS.append(dict(feature=feature, check=name, kind=kind, result="PASS" if ok else ("FAIL" if kind == "HARD" else "NOT SEEN"),
+                       detail=detail))
+    print(f"[{CHECKS[-1]['result']:8}] {feature}: {name} -- {detail}")
+
+
+def nz(x):
+    return x is not None and not (isinstance(x, float) and math.isnan(x))
+
+
+# ------------------------------------------------------------------ road pipeline
+def road_checks(road, po, hp, truth):
+    t = truth["hairpin_truth_s"]
+    det = list(zip(hp.s_start_m, hp.s_end_m))
+    hit = [any(a - 60 <= (x + y) / 2 <= b + 60 for a, b in det) for x, y in t]
+    good = [any(x - 60 <= (a + b) / 2 <= y + 60 for x, y in t) for a, b in det]
+    check("1 Road analysis", "hairpins found (recall)", all(hit), f"{sum(hit)}/{len(t)} built-in hairpins detected")
+    check("1 Road analysis", "no false hairpins (precision)", np.mean(good) >= 0.9 if good else False,
+          f"{sum(good)}/{len(det)} detections match a built-in hairpin")
+    blind_at = [bool(road.blind[road.idx((x + y) / 2)]) for x, y in t]
+    check("1 Road analysis", "every hairpin is marked blind", all(blind_at), f"{sum(blind_at)}/{len(t)} hairpins blind")
+    if truth.get("crest_s"):
+        c = float(truth["crest_s"])
+        near = road.blind[road.idx(np.arange(max(0, c - 60), min(road.length, c + 60), 5.0))]
+        check("1 Road analysis", "crest hides oncoming traffic", bool(near.any()), f"blind within 60 m of crest at {c:.0f} m", "TREND")
+    mids = np.sort(po.s_mid_m.to_numpy())
+    gaps = np.diff(mids)
+    check("2 Pull-outs", "pull-outs at least 300 m apart", bool((gaps >= 299.9).all()), f"min gap {gaps.min():.0f} m over {len(po)} pull-outs")
+    i = road.idx(po.s_mid_m.to_numpy())
+    clear = (road.curvature[i] < 1 / 150 + 1e-9) & (np.minimum(road.vis_fwd[i], road.vis_bwd[i]) > road.required[i])
+    check("2 Pull-outs", "pull-outs only on gentle, clear road", bool(clear.all()), f"{int(clear.sum())}/{len(po)} on radius >= 150 m with clear sight")
+
+
+# ------------------------------------------------------------------ simulation helpers
+def run(road, po, hp, row, veh, up, record=False):
+    pull = irc_pullouts(road, po, hp) if row.irc else po
+    rsu = tuple(float(v) for v in (hp.s_start_m + hp.s_end_m) / 2) if row.mode == "v2v_rsu" else ()
+    p = SimParams(mode=row.mode, priority=bool(row.priority), who_yields=row.who_yields, seed=int(row.seed),
+                  duration_s=float(row.duration_s), arrival_rate_vph=float(row.arrival_rate_vph), rsu_s=rsu,
+                  jam_limit_m=float(row.jam_limit_m), detour_s=float(row.detour_s), friction=float(row.friction),
+                  vis_cap_m=None if pd.isna(row.vis_cap_m) else float(row.vis_cap_m), min_warn_m=float(row.min_warn_m),
+                  queue_gap_m=float(row.queue_gap_m) if row.min_warn_m else 0.0, p_loss=float(row.p_loss), delay_s=float(row.delay_s))
+    sched = [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype) for r in veh.itertuples()] or None
+    s = Sim(road, pull, p, schedule=sched)
+    s.choices = []
+    if s.priority is not None:                     # log every priority decision (keep-left check)
+        orig = s.priority.choose
+
+        def choose(sim, a, b):
+            c = orig(sim, a, b)
+            if c is not None:
+                s.choices.append((c[0].dir, c[1].get("left_of"), bool(c[1]["end"])))
+            return c
+        s.priority.choose = choose
+    if record:
+        anim.attach(s)
+    v, m, su = s.run()
+    return s, v, m, su, pull
+
+
+def invariants(s, v, su, L):
+    bad = []
+    pos = [p for _, _, _, p in s.track]
+    if pos and (min(pos) < -60 or max(pos) > L + 60):
+        bad.append("position off the road")
+    done = v[v.state == "done"]
+    if (done.t_exit < done.t_enter).any():
+        bad.append("exit before entry")
+    if su["vehicles_done"] != len(done):
+        bad.append("summary count mismatch")
+    occ = {}
+    for p in s.po:
+        if p["occ"] is not None and not p["end"]:
+            occ.setdefault(p["occ"], 0)
+            occ[p["occ"]] += 1
+    if any(c > 1 for c in occ.values()):
+        bad.append("vehicle holds two pull-outs")
+    return bad
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    truth = json.loads((DATA / "pseudo_road_truth.json").read_text())
+    road = load_road(RD, verbose=False)
+    po, hp = pd.read_csv(RD / "pullouts.csv"), pd.read_csv(RD / "hairpins.csv")
+    z = road.df["z_m"].to_numpy()
+    up = 1 if z[-1] >= z[0] else -1
+    S, V = pd.read_csv(DATA / "pseudo_scenarios.csv"), pd.read_csv(DATA / "pseudo_vehicles.csv")
+    road_checks(road, po, hp, truth)
+
+    res, runs, inv_bad = [], {}, []
+    for row in S.itertuples():
+        rec = row.group.startswith(("A_pair_00", "A_pair_01", "B_", "C_jam_limit_1000"))
+        s, v, m, su, pull = run(road, po, hp, row, V[V.scenario_id == row.scenario_id], up, record=rec)
+        al = alerts(m, v, s.diversions, s.p.jam_limit_m)
+        runs[row.scenario_id] = (row, s, v, m, su, al, pull)
+        b = invariants(s, v, su, road.length)
+        inv_bad += [(row.scenario_id, x) for x in b]
+        res.append(dict(scenario_id=row.scenario_id, group=row.group, mode=row.mode, vehicles=len(v), done=su["vehicles_done"],
+                        meetings=su["meetings"], near_misses=su["near_misses"], collisions=su["collisions"],
+                        deadlocks=su["deadlocks"], diverted=su["diverted"], mean_wait_s=su["mean_wait_s"],
+                        alerts=len(al), driver_warnings=len(driver_warnings(m, v)) if len(m) else 0))
+    R = pd.DataFrame(res)
+    R.to_csv(OUT / "scenario_results.csv", index=False)
+    check("0 Simulator", "basic rules hold in every run", not inv_bad,
+          f"{len(S)} scenarios, {int(R.vehicles.sum())} vehicles; problems: {inv_bad[:3] or 'none'}")
+
+    # 3 warning systems (group A, paired)
+    A = R[R.group.str.startswith("A_")]
+    by = A.groupby("mode")[["collisions", "near_misses"]].sum()
+    check("3 Warning systems", "V2V + roadside units: no more collisions than no warning",
+          by.loc["v2v_rsu", "collisions"] <= by.loc["no_warning", "collisions"],
+          f"collisions over 15 pairs: " + ", ".join(f"{k} {int(x)}" for k, x in by.collisions.items()))
+    pair = A.pivot_table(index="group", columns="mode", values="collisions")
+    worse = int((pair["v2v_rsu"] > pair["no_warning"]).sum())
+    check("3 Warning systems", "no single pair is worse with V2V + roadside units", worse == 0, f"{worse} of {len(pair)} pairs worse", "TREND")
+    warned = [bool(x) for sid in A[A["mode"].str.startswith("v2v")].scenario_id for x in runs[sid][3].get("warned_before", [])]
+    check("3 Warning systems", "meetings in V2V modes are warned before contact", np.mean(warned) >= 0.9 if warned else False,
+          f"{sum(warned)}/{len(warned)} V2V meetings warned", "TREND")
+    nw = [sid for sid in A[A["mode"].isin(["no_warning", "cautious"])].scenario_id]
+    check("3 Warning systems", "no radio warnings in non-radio modes",
+          all(not runs[s][3].get("warned_before", pd.Series(dtype=bool)).any() for s in nw), f"{len(nw)} runs checked")
+
+    # 4 alerts
+    ok = all(sum(a["kind"] == "collision" for a in runs[sid][5]) == runs[sid][4]["collisions"] for sid in runs)
+    check("4 Alerts", "one COLLISION alert per collision", ok, f"{int(R.collisions.sum())} collisions in all runs")
+    dw = [runs[sid][3] for sid in A[A["mode"].str.startswith("v2v")].scenario_id]
+    check("4 Alerts", "V2V runs with meetings produce driver warnings",
+          all(len(driver_warnings(m, runs[sid][2])) > 0 for sid, m in zip(A[A["mode"].str.startswith("v2v")].scenario_id, dw) if len(m)),
+          "COLLISION MAY OCCUR IN x m messages present", "TREND")
+
+    # 5 priority: ambulance
+    Bs = [sid for sid in R[R.group.str.startswith("B_")].scenario_id]
+    amb_y, tot = 0, 0
+    for sid in Bs:
+        _, s, v, m, *_ = runs[sid]
+        t = dict(zip(v.vid, v.vtype))
+        for y in m.get("yielder", []):
+            if nz(y) and y >= 0:
+                tot += 1
+                amb_y += t.get(int(y)) == "ambulance"
+    check("5 Who gives way", "ambulance does not give way (priority rules on)", amb_y == 0,
+          f"{amb_y} of {tot} give-way decisions made the ambulance yield", "TREND")
+
+    # 6 jam limit + diversion
+    C = {float(runs[sid][0].jam_limit_m): runs[sid] for sid in R[R.group.str.startswith("C_")].scenario_id}
+    check("6 Diversion", "jam limit 0 turns diversions off", C[0.0][4]["diverted"] == 0, f"{C[0.0][4]['diverted']} diverted")
+    all_div = [(lim, d) for lim, r in C.items() for d in r[1].diversions]
+    check("6 Diversion", "every diverted vehicle was beyond the limit", all(d["jam_m"] > lim for lim, d in all_div),
+          f"{len(all_div)} diversions checked")
+    ent = all(r[2][r[2].state == "diverted"].t_enter.isna().all() for r in C.values())
+    check("6 Diversion", "diverted vehicles never enter the ghat", ent, "t_enter empty for all diverted")
+    wok = all(((r[2][r[2].state == "diverted"].wait_s - (r[2][r[2].state == "diverted"].t_divert - r[2][r[2].state == "diverted"].t_arrive)
+                - r[1].p.detour_s).abs() < 1e-6).all() for r in C.values())
+    check("6 Diversion", "wait = time at entrance + detour", wok, "detour 900 s added")
+    counts = [C[k][4]["diverted"] for k in sorted(C)]
+    nonzero = [c for c in counts[1:]]
+    check("6 Diversion", "smaller limit never diverts fewer vehicles", all(a >= b for a, b in zip(nonzero, nonzero[1:])),
+          "diverted by limit " + ", ".join(f"{int(k)} m: {C[k][4]['diverted']}" for k in sorted(C)))
+    check("6 Diversion", "a diversion alert appears whenever vehicles divert",
+          all((sum(a["kind"] == "diversion" for a in r[5]) > 0) == (r[4]["diverted"] > 0) for r in C.values()), "alerts match")
+    check("6 Diversion", "the limit actually triggers on this traffic", any(c > 0 for c in counts), f"{sum(counts)} diversions in total", "TREND")
+
+    # 7 IRC
+    D = R[R.group.str.startswith("D_")]
+    irc_row = next(r for r in runs.values() if r[0].group.startswith("D_") and r[0].irc)
+    pull = irc_row[6]
+    per_km = len(pull) / road.length * 1000
+    mids = np.sort(pull.s_mid_m.to_numpy())
+    pts = np.concatenate([[0], mids, [road.length]])
+    check("7 IRC:52 option", "at least 2 passing places per km", per_km >= 2 and np.diff(pts).max() <= 500.0 + 1e-6,
+          f"{len(po)} -> {len(pull)} passing places ({per_km:.1f}/km, largest gap {np.diff(pts).max():.0f} m)")
+    hp_mid = (hp.s_start_m + hp.s_end_m) / 2
+    cov = [((pull.s_start_m - 20 <= h) & (pull.s_end_m + 20 >= h)).any() for h in hp_mid]
+    check("7 IRC:52 option", "a passing place at every hairpin", all(cov), f"{sum(cov)}/{len(cov)} hairpins")
+    w = D.groupby(D.scenario_id.map(lambda x: runs[x][0].irc))[["mean_wait_s", "deadlocks"]].mean()
+    check("7 IRC:52 option", "more passing places: shorter average wait", w.loc[True, "mean_wait_s"] <= w.loc[False, "mean_wait_s"],
+          f"wait {w.loc[False, 'mean_wait_s']:.0f} -> {w.loc[True, 'mean_wait_s']:.0f} s, deadlocks {w.loc[False, 'deadlocks']:.1f} -> {w.loc[True, 'deadlocks']:.1f} (3 seeds)", "TREND")
+
+    # 8 weather
+    W = pd.read_csv(DATA / "pseudo_weather.csv")
+    wok = []
+    for r in W.itertuples():
+        wx = None if pd.isna(r.precip_mm) else {"precip_mm": r.precip_mm, "visibility_m": r.visibility_m}
+        fr, cap, _ = weather_to_params(wx)
+        good = (pd.isna(r.expect_friction) or abs(fr - r.expect_friction) < 1e-9) and \
+               ((cap is None and pd.isna(r.expect_cap)) or (cap is not None and abs(cap - r.expect_cap) < 1e-9))
+        if r.case == "light rain":
+            good = good and fr < 0.38
+        if r.case == "heavy rain":
+            good = good and fr < weather_to_params({"precip_mm": 1.5, "visibility_m": 8000})[0]
+        wok.append(good)
+    check("8 Weather", "rain lowers grip, fog caps sight", all(wok), f"{sum(wok)}/{len(wok)} weather cases as expected")
+    E = R[R.group.str.startswith("E_")].copy()
+    E["wx"] = E.group.str.extract(r"E_weather_(.*)_seed")[0]
+    e = E.groupby("wx")[["near_misses", "collisions"]].sum()
+    risk = (e.near_misses + e.collisions)
+    check("8 Weather", "wet / foggy road is not safer than dry", risk.get("heavy rain + fog", 0) >= risk.get("dry", 0),
+          ", ".join(f"{k}: {int(x)} close calls+crashes" for k, x in risk.items()), "TREND")
+
+    # 9 radio realism
+    F = [runs[sid] for sid in R[R.group.str.startswith("F_")].scenario_id]
+    arr = [tuple(zip(r[2].vtype, r[2].dir, r[2].t_arrive)) for r in F]
+    check("9 Radio realism", "message loss/delay never changes the traffic itself", all(a == arr[0] for a in arr),
+          f"{len(arr[0])} identical arrivals in {len(F)} runs")
+    check("9 Radio realism", "no collisions even with 60% loss + 2 s delay",
+          all(r[4]["collisions"] == 0 for r in F), ", ".join(f"{r[0].group[8:]}: {r[4]['collisions']}" for r in F), "TREND")
+
+    # 10 keep left
+    ch = [c for sid in R[R.group.str.startswith(("G_", "D_", "B_"))].scenario_id for c in runs[sid][1].choices if not c[2]]
+    left = sum(1 for d, lo, _ in ch if lo == d)
+    check("10 Keep left", "keep_left rule is active and reads pull-out sides", len(ch) > 0 and all(lo in (1, -1) for _, lo, _ in ch),
+          f"{len(ch)} yields into pull-outs logged")
+    check("10 Keep left", "most yields use a bay on the yielder's left", ch and left / len(ch) >= 0.5,
+          f"{left}/{len(ch)} ({100 * left / max(1, len(ch)):.0f}%) on the left", "TREND")
+
+    # 11 cartoon view
+    same, pay = True, True
+    for sid, r in runs.items():
+        if not hasattr(r[1], "anim"):
+            continue
+        row = r[0]
+        _, v2, m2, su2, _ = run(road, po, hp, row, V[V.scenario_id == sid], up, record=False)
+        same &= su2 == r[4] and v2.equals(r[2])
+        p = anim.payload(r[1], r[2], r[3], hairpins=hp)
+        pay &= all(len(x["p"]) == len(x["s"]) == len(x["r"]) for x in p["veh"]) and len(p["div"]) == r[4]["diverted"]
+        page = anim.html(p)
+        json.loads(page.split("const D=")[1].split(", H=")[0])
+    n_rec = sum(hasattr(r[1], "anim") for r in runs.values())
+    check("11 Cartoon view", "recording the animation does not change results", same, f"{n_rec} runs re-run without recording, identical")
+    check("11 Cartoon view", "animation data is complete and valid", pay, "positions/states aligned, diversions match, JSON valid")
+
+    # 12 V2V message trust
+    M = pd.read_csv(DATA / "pseudo_v2v_messages.csv")
+    got = [trust_check({"pos_m": r.pos_m, "speed_kmh": r.speed_kmh, "t": r.t, "offset_m": r.offset_m},
+                       {"length_m": r.road_length_m}, now=r.now)[0] for r in M.itertuples()]
+    M["got_ok"] = got
+    acc = (M.got_ok == M.expected_ok).mean()
+    bad_in = int(((~M.expected_ok) & M.got_ok).sum())
+    check("12 Message trust", "fake / broken radio messages rejected, good ones accepted", acc == 1.0,
+          f"accuracy {100 * acc:.1f}% on {len(M)} messages; bad messages let through: {bad_in}")
+    M.to_csv(OUT / "v2v_message_results.csv", index=False)
+
+    # 13 decision, explanation, checker, AI fallback
+    G = pd.read_csv(DATA / "pseudo_meetings.csv")
+    feas_ok = exp_ok = rej_ok = amb_ok = True
+    n_dec = n_amb = 0
+    for r in G.to_dict("records"):
+        act = decide(r)
+        if act is None:
+            feas_ok &= not any(r[f"feasible_{x}_{s}"] for x in "AB" for s in ("ahead", "behind"))
+            continue
+        n_dec += 1
+        feas_ok &= bool(r[f"feasible_{act.split('_')[0]}_{act.split('_')[1]}"])
+        steps = explain(r, act)
+        exp_ok &= validate(steps, r, act)[0]
+        other = "B" if act[0] == "A" else "A"
+        rej_ok &= not validate(f"{other} gives way.", r, act)[0] and not validate(f"{act[0]} waits 9999 m away.", r, act)[0]
+        types = {"A": r["a_type"], "B": r["b_type"]}
+        if (types["A"] == "ambulance") != (types["B"] == "ambulance"):
+            amb = "A" if types["A"] == "ambulance" else "B"
+            non = "B" if amb == "A" else "A"
+            if any(r[f"feasible_{non}_{s}"] for s in ("ahead", "behind")):
+                n_amb += 1
+                amb_ok &= act[0] == non
+    check("13 Explanation", "decision is always physically possible", feas_ok, f"{n_dec} of {len(G)} situations decided")
+    check("13 Explanation", "every explanation passes the checker", exp_ok, f"{n_dec} explanations validated")
+    check("13 Explanation", "wrong explanations are rejected", rej_ok, f"{2 * n_dec} corrupted texts rejected")
+    check("13 Explanation", "ambulance goes first whenever the other can yield", amb_ok, f"{n_amb} ambulance situations")
+    r0 = next(r for r in G.to_dict("records") if decide(r))
+    a0 = decide(r0)
+    st0 = explain(r0, a0)
+    good = " ".join(s["text"] for s in st0)
+
+    def down(_):
+        raise ConnectionError("no model")
+    t1 = paraphrase(st0, r0, a0, llm=lambda _: good)[1] == "ai"
+    t2 = paraphrase(st0, r0, a0, llm=lambda _: ("B" if a0[0] == "A" else "A") + " gives way.")[1] == "template"
+    t3 = paraphrase(st0, r0, a0, llm=down)[1] == "template"
+    check("13 Explanation", "AI wording used only when it passes the check", t1 and t2 and t3,
+          "good text shown; wrong text and no model fall back to the template")
+
+    Cdf = pd.DataFrame(CHECKS)
+    Cdf.to_csv(OUT / "checks.csv", index=False)
+    hard = Cdf[Cdf.kind == "HARD"]
+    trend = Cdf[Cdf.kind == "TREND"]
+    lines = ["# Cross-verification on the pseudo dataset", "",
+             "PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_dataset.py` (fixed seeds).",
+             "It tests that the code behaves as designed. It says nothing about real traffic.", "",
+             f"**HARD checks (must hold): {int((hard.result == 'PASS').sum())}/{len(hard)} passed.**  ",
+             f"**TREND checks (expected on average): {int((trend.result == 'PASS').sum())}/{len(trend)} seen.**", "",
+             f"Dataset: {len(S)} scenarios, {int(R.vehicles.sum())} simulated vehicles, {len(M)} radio messages, {len(G)} give-way situations, "
+             f"{len(W)} weather readings; road {road.length / 1000:.2f} km with {len(truth['hairpin_truth_s'])} built-in hairpins.", "",
+             "| # | Feature | Check | Type | Result | Detail |", "|---|---|---|---|---|---|"]
+    for i, c in enumerate(CHECKS, 1):
+        lines.append(f"| {i} | {c['feature']} | {c['check']} | {c['kind']} | {c['result']} | {c['detail']} |")
+    (OUT / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"\nHARD {int((hard.result == 'PASS').sum())}/{len(hard)} passed; TREND {int((trend.result == 'PASS').sum())}/{len(trend)} seen -> {OUT}")
+    return 0 if (hard.result == "PASS").all() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,90 @@
+scenario_id,group,mode,priority,who_yields,jam_limit_m,detour_s,irc,friction,vis_cap_m,min_warn_m,queue_gap_m,p_loss,delay_s,seed,duration_s,arrival_rate_vph,expected
+S001,A_pair_00,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S002,A_pair_00,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S003,A_pair_00,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S004,A_pair_00,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S005,A_pair_01,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S006,A_pair_01,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S007,A_pair_01,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S008,A_pair_01,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S009,A_pair_02,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S010,A_pair_02,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S011,A_pair_02,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S012,A_pair_02,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S013,A_pair_03,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S014,A_pair_03,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S015,A_pair_03,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S016,A_pair_03,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S017,A_pair_04,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S018,A_pair_04,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S019,A_pair_04,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S020,A_pair_04,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S021,A_pair_05,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S022,A_pair_05,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S023,A_pair_05,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S024,A_pair_05,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S025,A_pair_06,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S026,A_pair_06,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S027,A_pair_06,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S028,A_pair_06,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S029,A_pair_07,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S030,A_pair_07,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S031,A_pair_07,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S032,A_pair_07,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S033,A_pair_08,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S034,A_pair_08,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S035,A_pair_08,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S036,A_pair_08,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S037,A_pair_09,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S038,A_pair_09,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S039,A_pair_09,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S040,A_pair_09,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S041,A_pair_10,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S042,A_pair_10,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S043,A_pair_10,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S044,A_pair_10,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S045,A_pair_11,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S046,A_pair_11,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S047,A_pair_11,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S048,A_pair_11,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S049,A_pair_12,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S050,A_pair_12,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S051,A_pair_12,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S052,A_pair_12,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S053,A_pair_13,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S054,A_pair_13,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S055,A_pair_13,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S056,A_pair_13,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S057,A_pair_14,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S058,A_pair_14,cautious,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S059,A_pair_14,v2v_no_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S060,A_pair_14,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,warnings: v2v_rsu has no more collisions than no_warning; v2v meetings are warned
+S061,B_ambulance_0,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S062,B_ambulance_1,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S063,B_ambulance_2,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S064,B_ambulance_3,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S065,B_ambulance_4,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S066,B_ambulance_5,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S067,B_ambulance_6,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S068,B_ambulance_7,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,priority: the ambulance is not the vehicle that gives way
+S069,C_jam_limit_0,v2v_rsu,False,default,0.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,diversion: only beyond the limit; never enter; wait includes detour; none when limit 0
+S070,C_jam_limit_500,v2v_rsu,False,default,500.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,diversion: only beyond the limit; never enter; wait includes detour; none when limit 0
+S071,C_jam_limit_1000,v2v_rsu,False,default,1000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,diversion: only beyond the limit; never enter; wait includes detour; none when limit 0
+S072,C_jam_limit_2000,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,2400.0,0.0,diversion: only beyond the limit; never enter; wait includes detour; none when limit 0
+S073,D_irc_seed1,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,1,1800.0,12.0,IRC: >= 2 passing places/km and one at every hairpin; compare waits
+S074,D_irc_seed1,v2v_rsu,True,default,2000.0,900.0,True,0.38,,200.0,200.0,0.0,0.0,1,1800.0,12.0,IRC: >= 2 passing places/km and one at every hairpin; compare waits
+S075,D_irc_seed2,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,2,1800.0,12.0,IRC: >= 2 passing places/km and one at every hairpin; compare waits
+S076,D_irc_seed2,v2v_rsu,True,default,2000.0,900.0,True,0.38,,200.0,200.0,0.0,0.0,2,1800.0,12.0,IRC: >= 2 passing places/km and one at every hairpin; compare waits
+S077,D_irc_seed3,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,3,1800.0,12.0,IRC: >= 2 passing places/km and one at every hairpin; compare waits
+S078,D_irc_seed3,v2v_rsu,True,default,2000.0,900.0,True,0.38,,200.0,200.0,0.0,0.0,3,1800.0,12.0,IRC: >= 2 passing places/km and one at every hairpin; compare waits
+S079,E_weather_dry_seed4,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,4,1800.0,15.0,weather: wetter road never makes stopping easier
+S080,E_weather_rain_seed4,no_warning,False,default,2000.0,900.0,False,0.3,,0.0,200.0,0.0,0.0,4,1800.0,15.0,weather: wetter road never makes stopping easier
+S081,E_weather_heavy rain + fog_seed4,no_warning,False,default,2000.0,900.0,False,0.25,60.0,0.0,200.0,0.0,0.0,4,1800.0,15.0,weather: wetter road never makes stopping easier
+S082,E_weather_dry_seed5,no_warning,False,default,2000.0,900.0,False,0.38,,0.0,200.0,0.0,0.0,5,1800.0,15.0,weather: wetter road never makes stopping easier
+S083,E_weather_rain_seed5,no_warning,False,default,2000.0,900.0,False,0.3,,0.0,200.0,0.0,0.0,5,1800.0,15.0,weather: wetter road never makes stopping easier
+S084,E_weather_heavy rain + fog_seed5,no_warning,False,default,2000.0,900.0,False,0.25,60.0,0.0,200.0,0.0,0.0,5,1800.0,15.0,weather: wetter road never makes stopping easier
+S085,F_radio_loss0_delay0,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,6,1800.0,15.0,radio: same arrivals for every loss/delay; still warned
+S086,F_radio_loss30_delay0,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.3,0.0,6,1800.0,15.0,radio: same arrivals for every loss/delay; still warned
+S087,F_radio_loss60_delay2,v2v_rsu,False,default,2000.0,900.0,False,0.38,,200.0,200.0,0.6,2.0,6,1800.0,15.0,radio: same arrivals for every loss/delay; still warned
+S088,G_keepleft_seed7,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,7,1800.0,15.0,"keep_left: with priority rules, yields into a bay on the yielder's left dominate"
+S089,G_keepleft_seed8,v2v_rsu,True,default,2000.0,900.0,False,0.38,,200.0,200.0,0.0,0.0,8,1800.0,15.0,"keep_left: with priority rules, yields into a bay on the yielder's left dominate"

@@ -107,3 +107,10 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
 - Play / pause, speed 1-60x, time slider, zoom (whole road / 2 km / 600 m), follow the action, drag to pan.
 - Works for any run (preset, own vehicles, random traffic). Read-only: tests/test_anim.py checks results are unchanged.
 - To remove: delete ghat/anim.py, the marked block, the cartoon.attach() lines in run_one and the import.
+## 15. Pseudo dataset + cross-verification (30 Nov 2026)
+- scripts/make_pseudo_dataset.py -> data/pseudo/ (CSV/JSON only): made-up road with known hairpins + crest (run through the
+  normal pipeline into outputs/pseudo_ghat_v30), 89 scenarios, 312 scheduled vehicles (+ random traffic), 300 radio
+  messages with injected faults, 400 give-way situations, 5 weather readings. Fixed seeds.
+- scripts/verify_pseudo.py -> outputs/pseudo_verification/{report.md, checks.csv, scenario_results.csv, v2v_message_results.csv}.
+  38 checks over 13 features (28 HARD must-hold, 10 TREND). Result: 28/28 HARD passed, 10/10 TREND seen.
+- Mutation test: planting a diversion bug or a message-trust bug makes the matching check FAIL.
