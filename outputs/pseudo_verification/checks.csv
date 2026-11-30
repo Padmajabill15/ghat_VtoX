@@ -19,6 +19,7 @@ feature,check,kind,result,detail
 6 Diversion,wait = time at entrance + detour,HARD,PASS,detour 900 s added
 6 Diversion,smaller limit never diverts fewer vehicles,HARD,PASS,"diverted by limit 0 m: 0, 500 m: 25, 1000 m: 21, 2000 m: 0"
 6 Diversion,a diversion alert appears whenever vehicles divert,HARD,PASS,alerts match
+6 Diversion,every diversion has a checked reason (chain of thought),HARD,PASS,46/46 reasoning chains use only the record's numbers and a true comparison
 6 Diversion,the limit actually triggers on this traffic,TREND,PASS,46 diversions in total
 7 IRC:52 option,at least 2 passing places per km,HARD,PASS,"10 -> 20 passing places (5.5/km, largest gap 340 m)"
 7 IRC:52 option,a passing place at every hairpin,HARD,PASS,10/10 hairpins
@@ -32,6 +33,13 @@ feature,check,kind,result,detail
 11 Cartoon view,recording the animation does not change results,HARD,PASS,"17 runs re-run without recording, identical"
 11 Cartoon view,animation data is complete and valid,HARD,PASS,"positions/states aligned, diversions match, JSON valid"
 12 Message trust,"fake / broken radio messages rejected, good ones accepted",HARD,PASS,accuracy 100.0% on 300 messages; bad messages let through: 0
+12 Message trust,step-by-step check: no false alarms on honest messages,HARD,PASS,0 of 750 honest messages rejected
+12 Message trust,step-by-step check catches every planted attack,HARD,PASS,"ghost_offroad 100%, replay 100%, speed_lie 100%, stale 100%, teleport 100%"
+12 Message trust,the step-by-step check adds value over the single-message check,TREND,PASS,"single-message check alone: ghost_offroad 100%, replay 0%, speed_lie 62%, stale 100%, teleport 0%"
+13 Chain of thought,a faithful reasoning chain is accepted and gives the rule's answer,HARD,PASS,"150 saved meetings, k=3"
+13 Chain of thought,a reasoning chain with a wrong conclusion is never acted on,HARD,PASS,"150/150 fell back to rule v2, 0 wrong chains acted on"
+13 Chain of thought,when the chains disagree the system says unsure and uses rule v2,HARD,PASS,50/50 cases with only 1 of 3 valid chains fell back to the rule
+13 Chain of thought,a chain with an invented number is rejected,HARD,PASS,number 4321 not in row
 13 Explanation,decision is always physically possible,HARD,PASS,396 of 400 situations decided
 13 Explanation,every explanation passes the checker,HARD,PASS,396 explanations validated
 13 Explanation,wrong explanations are rejected,HARD,PASS,792 corrupted texts rejected

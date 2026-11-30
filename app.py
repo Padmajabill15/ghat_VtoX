@@ -28,7 +28,8 @@ from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import MODES, VTYPES, Sim, SimParams  # noqa: E402
 from ghat.alerts import _name as veh_name, alerts as make_alerts, driver_warnings, stats as make_stats  # noqa: E402
 from ghat.dataset import DatasetSim, features  # noqa: E402
-from ghat.explain import paraphrase, decide, explain, trust_check, validate  # noqa: E402
+from ghat.cot import cot_decide, trust_chain  # noqa: E402  (chain of thought, optional)
+from ghat.explain import ollama_llm, paraphrase, decide, explain, trust_check, validate  # noqa: E402
 from ghat.sim_road import load_road  # noqa: E402
 from ghat.weather import fetch_weather, weather_to_params  # noqa: E402
 from ghat.discover import discover  # noqa: E402
@@ -625,7 +626,7 @@ if res and res["road"] == name:
 
     # ---- statistics, warnings and the action to take
     S = make_stats(meet, veh)
-    alert_list = make_alerts(meet, veh, getattr(sim, "diversions", []), sim.p.jam_limit_m)
+    alert_list = make_alerts(meet, veh, getattr(sim, "diversions", []), sim.p.jam_limit_m, sim.p.detour_s)
     st.markdown("#### Safety statistics")
     g = st.columns(6)
     g[0].metric("Vehicles collided", S["vehicles_collided"], help="Distinct vehicles involved in a collision.")
@@ -829,6 +830,28 @@ with st.expander("Rule-based who-yields decision and explanation"):
                 st.info("**AI wording (passed the check):** " + txt_)
             else:
                 st.warning("Kept the template text: " + "; ".join(why_))
+        if st.checkbox("Step-by-step AI reasoning (chain of thought, Ollama, experimental)", key="exp_cot",
+                       help="A local AI model reasons step by step to its own decision. Every chain is checked: invented "
+                            "numbers, an unusable pull-out or a conclusion that does not match the decision are rejected. "
+                            "With several chains, the majority of the checked ones is used; if they disagree, rule v2 is used."):
+            k_ = st.slider("Reasoning chains to compare (self-consistency)", 1, 5, 3, key="cot_k")
+            sty_ = st.radio("Prompt", ["open: goals only", "rules: road rules given"], horizontal=True, key="cot_style")
+            with st.spinner(f"Asking the local AI model {k_} time(s)..."):
+                cr_ = cot_decide(r, ollama_llm(temperature=0.7), k=k_, style=sty_.split(":")[0])
+            fa_ = (cr_["action"] or "none").replace("_", " ")
+            if cr_["source"] == "ai":
+                st.success(f"**AI decision: {fa_}** (checked; {cr_['agreement']:.0%} of the chains agree)")
+            else:
+                st.warning(f"**Unsure, so rule v2 is used: {fa_}** ({cr_['source'].replace('rule: ', '')})")
+            for i_, c_ in enumerate(cr_["chains"], 1):
+                with st.expander(f"Chain {i_}: {(c_['action'] or 'no decision').replace('_', ' ')} - "
+                                 f"{'passed the check' if c_['valid'] else 'rejected'}"):
+                    st.text(c_["text"] or "(no answer)")
+                    if c_["problems"]:
+                        st.caption("Checker: " + "; ".join(c_["problems"]))
+            if "label" in r.index:
+                st.caption(f"Simulator's best action for this meeting: {r.label.replace('_', ' ')}. "
+                           "Run scripts/cot_experiment.py to measure this over many meetings.")
         if "label" in r.index:
             best = r.label.replace("_", " ")
             cost_rule = r[f"cost_{act}"] if act else float("nan")
@@ -860,3 +883,13 @@ with st.expander("Rule-based who-yields decision and explanation"):
     ok_t, why_t = trust_check({"pos_m": pos_m, "speed_kmh": spd, "t": 1000.0 - age, "offset_m": off},
                               length, now=1000.0)
     (st.success if ok_t else st.warning)(f"{TRUST_TEXT.get(why_t, why_t)} (road length {length:.0f} m)")
+    with st.expander("Check it against the same vehicle's previous message (step by step)"):
+        g1, g2, g3 = st.columns(3)
+        ppos = g1.number_input("Previous position (m)", value=float(pos_m) - 20.0, step=10.0, key="prev_pos")
+        pspd = g2.number_input("Previous speed (km/h)", value=float(spd), step=5.0, key="prev_spd")
+        pgap = g3.number_input("Seconds between the two messages", value=2.0, step=0.5, key="prev_gap")
+        ok_c, why_c, steps_c = trust_chain({"pos_m": pos_m, "speed_kmh": spd, "t": 1000.0 - age, "offset_m": off},
+                                           {"pos_m": ppos, "speed_kmh": pspd, "t": 1000.0 - age - pgap}, length, now=1000.0)
+        for i_, s_ in enumerate(steps_c, 1):
+            st.write(f"{i_}. {'✅' if s_['ok'] else '❌'} {s_['text']}")
+        (st.success if ok_c else st.error)("Accept the message." if ok_c else f"Ignore the message: {why_c}.")

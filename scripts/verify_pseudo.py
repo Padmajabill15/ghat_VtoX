@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from ghat import anim  # noqa: E402
 from ghat.alerts import alerts, driver_warnings  # noqa: E402
+from ghat.cot import check_chain, check_diversion_chain, chain_from_rule, cot_decide, diversion_chain, parse_decision, trust_track  # noqa: E402
 from ghat.explain import decide, explain, paraphrase, trust_check, validate  # noqa: E402
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import Sim, SimParams  # noqa: E402
@@ -189,6 +190,9 @@ def main():
           "diverted by limit " + ", ".join(f"{int(k)} m: {C[k][4]['diverted']}" for k in sorted(C)))
     check("6 Diversion", "a diversion alert appears whenever vehicles divert",
           all((sum(a["kind"] == "diversion" for a in r[5]) > 0) == (r[4]["diverted"] > 0) for r in C.values()), "alerts match")
+    dch = [check_diversion_chain(diversion_chain(d, lim, C[lim][1].p.detour_s), d, lim, C[lim][1].p.detour_s)[0] for lim, d in all_div]
+    check("6 Diversion", "every diversion has a checked reason (chain of thought)", all(dch) and len(dch) == len(all_div),
+          f"{sum(dch)}/{len(dch)} reasoning chains use only the record's numbers and a true comparison")
     check("6 Diversion", "the limit actually triggers on this traffic", any(c > 0 for c in counts), f"{sum(counts)} diversions in total", "TREND")
 
     # 7 IRC
@@ -271,6 +275,57 @@ def main():
           f"accuracy {100 * acc:.1f}% on {len(M)} messages; bad messages let through: {bad_in}")
     M.to_csv(OUT / "v2v_message_results.csv", index=False)
 
+    # 12b message trust, step by step over each sender's sequence
+    T = pd.read_csv(DATA / "pseudo_v2v_tracks.csv")
+    chain_ok, base_ok = [], []
+    for _, g in T.groupby("sender"):
+        g = g.sort_values("seq")
+        res_ = trust_track(g.to_dict("records"), road_length=float(g.road_length_m.iloc[0]))
+        chain_ok += [r[0] for r in res_]
+        base_ok += [trust_check(m, {"length_m": m["road_length_m"]}, now=m["now"])[0] for m in g.to_dict("records")]
+    T = T.sort_values(["sender", "seq"]).assign(chain_ok=chain_ok, base_ok=base_ok)
+    honest = T[T.attack == "none"]
+    check("12 Message trust", "step-by-step check: no false alarms on honest messages", bool(honest.chain_ok.all()),
+          f"{int((~honest.chain_ok).sum())} of {len(honest)} honest messages rejected")
+    det = T[T.attack != "none"].groupby("attack").apply(lambda g: (~g.chain_ok).mean())
+    check("12 Message trust", "step-by-step check catches every planted attack", bool((det == 1).all()),
+          ", ".join(f"{k} {v * 100:.0f}%" for k, v in det.items()))
+    bdet = T[T.attack != "none"].groupby("attack").apply(lambda g: (~g.base_ok).mean())
+    check("12 Message trust", "the step-by-step check adds value over the single-message check",
+          bool((det >= bdet).all() and (det > bdet).any()),
+          "single-message check alone: " + ", ".join(f"{k} {v * 100:.0f}%" for k, v in bdet.items()), "TREND")
+    T.to_csv(OUT / "v2v_track_results.csv", index=False)
+
+    # 13b chain-of-thought pipeline with stand-in models (the real model runs in scripts/cot_experiment.py)
+    MD = pd.read_csv(ROOT / "data" / "datasets" / "meetings.csv")
+    MD = MD[MD.n_actions >= 2].sample(150, random_state=3).to_dict("records")
+    same = all(cot_decide(r, lambda _p, r=r: chain_from_rule(r), k=3)["action"] == decide(r) for r in MD)
+    check("13 Chain of thought", "a faithful reasoning chain is accepted and gives the rule's answer", same, f"{len(MD)} saved meetings, k=3")
+    wrong_through, n_fb = 0, 0
+    for r in MD:
+        act = decide(r)
+        other = "B" if act[0] == "A" else "A"
+        bad = chain_from_rule(r).replace(f"so {act[0]} gives way", f"so {other} gives way").rsplit("DECISION:", 1)[0] + f"DECISION: {other}_behind"
+        res_ = cot_decide(r, lambda _p: bad, k=3)
+        wrong_through += res_["source"] == "ai"
+        n_fb += res_["source"].startswith("rule")
+    check("13 Chain of thought", "a reasoning chain with a wrong conclusion is never acted on", wrong_through == 0,
+          f"{n_fb}/{len(MD)} fell back to rule v2, {wrong_through} wrong chains acted on")
+    import itertools
+    flip = itertools.cycle([0, 1, 2])
+    dis = 0
+    for r in MD[:50]:
+        good = chain_from_rule(r)
+        alt = [a_ for a_ in ("A_ahead", "A_behind", "B_ahead", "B_behind") if a_ != decide(r) and check_chain(
+            good.rsplit("DECISION:", 1)[0] + f"DECISION: {a_}", r, a_)[0]]
+        res_ = cot_decide(r, lambda _p: good if next(flip) == 0 else "no decision here", k=3)
+        dis += res_["source"] == "rule: models disagree"
+    check("13 Chain of thought", "when the chains disagree the system says unsure and uses rule v2", dis == 50,
+          f"{dis}/50 cases with only 1 of 3 valid chains fell back to the rule")
+    nums = cot_decide(MD[0], lambda _p: chain_from_rule(MD[0]).replace("The gap is", "The gap is 4321 m;"), k=1)
+    check("13 Chain of thought", "a chain with an invented number is rejected", nums["source"] == "rule: no valid chain",
+          "; ".join(nums["chains"][0]["problems"])[:80])
+
     # 13 decision, explanation, checker, AI fallback
     G = pd.read_csv(DATA / "pseudo_meetings.csv")
     feas_ok = exp_ok = rej_ok = amb_ok = True
@@ -316,11 +371,12 @@ def main():
     trend = Cdf[Cdf.kind == "TREND"]
     lines = ["# Cross-verification on the pseudo dataset", "",
              "PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_dataset.py` (fixed seeds).",
-             "It tests that the code behaves as designed. It says nothing about real traffic.", "",
+             "It tests that the code behaves as designed. It says nothing about real traffic.",
+             "Planted-bug test: run scripts/mutation_test_pseudo.py (results in mutation_test.md).", "",
              f"**HARD checks (must hold): {int((hard.result == 'PASS').sum())}/{len(hard)} passed.**  ",
              f"**TREND checks (expected on average): {int((trend.result == 'PASS').sum())}/{len(trend)} seen.**", "",
              f"Dataset: {len(S)} scenarios, {int(R.vehicles.sum())} simulated vehicles, {len(M)} radio messages, {len(G)} give-way situations, "
-             f"{len(W)} weather readings; road {road.length / 1000:.2f} km with {len(truth['hairpin_truth_s'])} built-in hairpins.", "",
+             f"{len(W)} weather readings, {len(T)} messages in {T.sender.nunique()} message sequences; road {road.length / 1000:.2f} km with {len(truth['hairpin_truth_s'])} built-in hairpins.", "",
              "| # | Feature | Check | Type | Result | Detail |", "|---|---|---|---|---|---|"]
     for i, c in enumerate(CHECKS, 1):
         lines.append(f"| {i} | {c['feature']} | {c['check']} | {c['kind']} | {c['result']} | {c['detail']} |")

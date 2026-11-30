@@ -1,0 +1,201 @@
+meeting,road,label,label_cost,rule_v2,ai_first,first_raw,first_valid,ai_majority,final,source,agreement,n_valid,k,first_problem,cost_A_ahead,cost_A_behind,cost_B_ahead,cost_B_behind
+2456,devimane,B_behind,8377.357,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,9494.343,,8377.357
+2175,devimane,B_ahead,16519.899,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,16628.351,16935.693,16519.899,17835.462
+1957,devimane,A_behind,12136.176,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,12136.176,,13293.723
+5588,charmadi,B_behind,13703.693,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,13931.414,,13703.693
+3545,agumbe,B_behind,28126.043,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,28661.86,,28126.043
+1137,devimane,A_behind,7260.687,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,7260.687,,7459.538
+1138,devimane,B_ahead,12667.256,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,13012.212,12667.256,13005.414
+5711,charmadi,B_behind,5186.849,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,5318.141,,5246.932,5186.849
+3458,agumbe,B_ahead,4021.987,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,4125.526,,4021.987,
+267,devimane,A_ahead,27694.909,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,27694.909,29301.15,27702.433,28946.182
+5379,charmadi,B_behind,3642.845,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,4375.177,,3642.845
+1692,devimane,A_behind,4061.316,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,4061.316,,5084.855
+5706,charmadi,B_behind,12701.914,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,12923.364,,12701.914
+3455,agumbe,B_behind,1384.403,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,1410.442,,1384.403
+4720,agumbe,A_ahead,6555.512,B_ahead,,A_behind,False,B_ahead,B_ahead,ai,0.8,4,5,decision A_behind is not a usable way out,6555.512,,6775.859,
+1952,devimane,B_behind,15984.992,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,17586.734,,15984.992
+2451,devimane,B_behind,6430.116,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,6528.5,,6430.116
+5237,charmadi,B_behind,7461.818,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,"sentence has B_behind waiting, decision is A_behind",,7957.647,,7461.818
+1148,devimane,B_behind,1726.877,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.2,1,5,,,2706.06,,1726.877
+1767,devimane,B_behind,14025.919,A_behind,A_behind,A_behind,True,A_behind,A_behind,ai,0.6,3,5,,,14144.122,,14025.919
+2646,devimane,B_ahead,852.854,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,1.0,5,5,,1121.752,,852.854,
+1284,devimane,A_behind,26626.174,B_ahead,,B_ahead,False,B_ahead,B_ahead,rule: models disagree,0.4,2,5,number 999 not in row,,26626.174,26723.539,
+2846,devimane,B_behind,16081.039,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,16823.363,,16081.039
+588,devimane,A_ahead,15390.684,A_behind,,B_behind,False,A_behind,A_behind,ai,0.6,3,5,decision B_behind is not a usable way out,15390.684,15395.079,,
+1971,devimane,B_behind,1437.148,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,1769.015,,1437.148
+1465,devimane,A_behind,20892.757,B_behind,,B_behind,False,,B_behind,rule: no valid chain,0.0,0,5,number 999 not in row,,20892.757,,21289.346
+3400,agumbe,B_behind,1335.807,B_behind,,B_behind,False,B_behind,B_behind,ai,0.8,4,5,number 999 not in row,,1395.485,,1335.807
+2486,devimane,B_behind,905.354,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,963.579,1230.205,,905.354
+2788,devimane,B_behind,6698.753,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,9046.674,,6698.753
+5504,charmadi,B_behind,8608.778,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,8727.548,,8608.778
+2742,devimane,A_behind,29608.838,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,29608.838,,29617.362
+3837,agumbe,A_behind,7270.162,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,7270.162,,7298.832
+4657,agumbe,A_behind,7626.111,B_behind,,B_behind,False,B_behind,B_behind,ai,0.8,4,5,number 999 not in row,,7626.111,,7626.265
+1230,devimane,A_behind,15410.357,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,15410.357,,15554.462
+136,devimane,B_behind,1294.971,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,1300.947,,1294.971
+4585,agumbe,A_behind,26849.135,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,26849.135,,28921.297
+4862,charmadi,B_behind,14000.801,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,15247.405,,14000.801
+3094,devimane,B_ahead,5870.679,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,5955.327,6417.186,5870.679,6083.761
+1799,devimane,A_ahead,1065.274,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.6,3,5,,1065.274,,1072.119,
+5114,charmadi,A_ahead,20612.101,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,rule: models disagree,0.4,2,5,,20612.101,20864.14,22159.698,
+5550,charmadi,B_behind,45657.53,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,49368.443,,45657.53
+4764,agumbe,A_behind,7958.712,A_behind,A_behind,A_behind,True,A_behind,A_behind,ai,0.6,3,5,,,7958.712,,9165.635
+961,devimane,B_behind,9536.838,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,9847.065,,9536.838
+217,devimane,A_behind,24561.328,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,24561.328,,25460.727
+309,devimane,A_behind,9888.33,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,9888.33,,10394.418
+1658,devimane,A_behind,6318.219,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.2,1,5,,,6318.219,,8462.306
+347,devimane,A_behind,3243.421,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,3243.421,,3383.775
+567,devimane,A_behind,18276.661,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,19758.077,18276.661,18406.597,
+755,devimane,B_behind,4042.882,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,"sentence has B_behind waiting, decision is A_behind",5309.789,4345.794,5310.257,4042.882
+2165,devimane,B_ahead,45363.59,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,,45363.59,45554.718
+758,devimane,B_behind,5939.277,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,6014.058,,5939.277
+2131,devimane,B_behind,10686.834,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,number 999 not in row,,12648.217,,10686.834
+5376,charmadi,B_ahead,27233.394,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,27233.983,,27233.394,27724.415
+5561,charmadi,A_ahead,20552.392,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,decision A_behind is not a usable way out,20552.392,,,20738.172
+490,devimane,A_behind,8416.286,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,8416.286,,9868.394
+3296,agumbe,B_behind,22339.309,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,23041.278,,22339.309
+2578,devimane,B_behind,19701.265,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,20607.602,,,19701.265
+860,devimane,A_behind,11277.78,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,1.0,5,5,,,11277.78,11307.252,
+5273,charmadi,B_behind,3490.421,A_behind,,B_behind,False,A_behind,A_behind,rule: models disagree,0.4,2,5,"sentence has A_behind waiting, decision is B_behind",,3558.09,,3490.421
+3391,agumbe,A_ahead,22996.98,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,rule: models disagree,0.4,2,5,,22996.98,,24385.389,
+4001,agumbe,B_behind,8838.118,B_behind,,B_behind,False,B_behind,B_behind,ai,0.8,4,5,number 999 not in row,,9008.486,,8838.118
+4487,agumbe,A_behind,2337.423,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,2337.423,,2480.0
+2790,devimane,B_behind,7333.603,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,9052.189,,7333.603
+1587,devimane,A_behind,3124.068,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,3124.068,,3409.577
+2769,devimane,A_ahead,7114.187,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,decision A_behind is not a usable way out,7114.187,,,7263.102
+3765,agumbe,B_behind,7581.155,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,"sentence has B_behind waiting, decision is A_behind",,7848.539,,7581.155
+314,devimane,B_behind,20651.204,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,21049.04,,20651.204
+4272,agumbe,B_behind,31879.037,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,32525.646,,31879.037
+5513,charmadi,A_behind,30685.365,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,30685.365,,30925.706
+158,devimane,A_behind,16530.079,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,16530.079,,17502.884
+2398,devimane,A_ahead,10522.428,A_behind,,A_behind,False,A_behind,A_behind,rule: models disagree,0.4,2,5,number 999 not in row,10522.428,11104.336,,
+4277,agumbe,B_behind,11262.741,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,11313.954,,11262.741
+1116,devimane,B_behind,9725.772,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,9727.451,,9725.772
+1478,devimane,B_behind,13083.545,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,14297.956,14109.375,,13083.545
+1046,devimane,B_ahead,35951.718,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,35953.819,35951.718,37150.038
+808,devimane,A_ahead,8467.166,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,8467.166,,8478.354,8612.295
+2012,devimane,B_behind,9376.662,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,9485.853,,9376.662
+182,devimane,B_behind,17782.031,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,18752.234,,17782.031
+308,devimane,A_ahead,24065.717,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,24065.717,25469.656,,24420.43
+174,devimane,A_behind,11872.007,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,11872.007,,11931.272
+1053,devimane,B_behind,30686.159,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,31991.876,,30686.159
+4529,agumbe,B_behind,16832.841,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,decision A_behind is not a usable way out,17152.225,,17206.994,16832.841
+5653,charmadi,A_behind,11927.767,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,rule: models disagree,0.4,2,5,,12424.798,11927.767,12479.636,
+394,devimane,B_behind,8061.846,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,8268.04,,8061.846
+3456,agumbe,B_behind,16486.449,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,18429.885,,16486.449
+24,devimane,B_behind,1304.591,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,1533.636,2263.067,1304.591
+1342,devimane,A_ahead,11274.292,B_behind,,B_behind,False,B_behind,B_behind,ai,0.8,4,5,number 999 not in row,11274.292,11735.464,12302.095,11285.763
+3632,agumbe,B_ahead,42095.368,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,rule: models disagree,0.4,2,5,,43291.764,,42095.368,
+3556,agumbe,B_behind,7307.863,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,7310.084,,7307.863
+3952,agumbe,B_behind,5650.685,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,5766.715,,5650.685
+5378,charmadi,A_behind,16692.718,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,16692.718,,17337.419
+4682,agumbe,A_behind,5914.563,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,5914.563,,6097.262
+2201,devimane,A_behind,1499.939,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,1499.939,,2547.185
+735,devimane,B_behind,32232.898,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,32528.032,,,32232.898
+3615,agumbe,A_behind,3377.555,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,3377.555,,3912.303
+947,devimane,B_ahead,8665.573,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,8780.1,,8665.573,9015.178
+4147,agumbe,A_behind,41257.028,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,41257.059,41257.028,,41257.055
+1514,devimane,B_behind,15033.022,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,15598.882,,15033.022
+831,devimane,A_behind,6601.292,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,6601.292,,6783.387
+2217,devimane,B_behind,2974.341,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,3056.112,,2974.341
+3806,agumbe,A_ahead,37477.71,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,rule: models disagree,0.4,2,5,,37477.71,,38733.038,
+693,devimane,A_ahead,15660.483,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,number 999 not in row,15660.483,,,15840.161
+2830,devimane,B_ahead,17754.945,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,18579.971,17754.945,18545.821
+987,devimane,A_behind,36008.249,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,36008.249,,37701.628
+2385,devimane,A_behind,26282.14,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,26390.725,26282.14,26476.653,
+3436,agumbe,A_ahead,1382.451,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,1.0,5,5,,1382.451,,1393.084,
+1788,devimane,A_behind,8412.793,A_behind,,A_behind,False,A_behind,A_behind,rule: models disagree,0.4,2,5,number 999 not in row,,8412.793,,10510.89
+4002,agumbe,B_ahead,10151.378,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,10180.182,,10151.378,
+875,devimane,B_behind,40088.451,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,44842.205,,40088.451
+477,devimane,A_behind,1092.765,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,3212.686,1092.765,2203.537,1518.935
+669,devimane,B_behind,9333.244,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,10377.081,,9333.244
+1060,devimane,A_behind,753.164,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.2,1,5,,,753.164,2809.482,1427.159
+788,devimane,B_behind,4055.718,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,decision A_behind is not a usable way out,4788.546,,5617.184,4055.718
+4378,agumbe,B_ahead,14249.808,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",14256.894,15818.398,14249.808,15052.894
+3114,devimane,A_ahead,13467.198,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,13467.198,,13560.013,
+2063,devimane,B_ahead,2644.694,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,3480.544,2644.694,3500.34
+4366,agumbe,A_behind,30255.275,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,33559.172,30255.275,31303.427,
+2448,devimane,A_behind,3268.117,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,3268.117,,5015.459
+4739,agumbe,B_behind,7826.789,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,7883.516,,7826.789
+2494,devimane,A_behind,12581.395,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,number 999 not in row,,12581.395,,12667.824
+2166,devimane,A_behind,28127.135,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,28127.135,,29374.109
+3975,agumbe,B_behind,5698.224,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,"sentence has B_behind waiting, decision is A_behind",,6711.289,,5698.224
+1823,devimane,A_behind,9828.351,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,9828.351,,10293.163
+1776,devimane,A_behind,4323.617,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,4323.617,,5440.451
+4513,agumbe,B_behind,11324.121,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,11635.605,,11324.121
+8,devimane,A_behind,6344.397,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,6344.397,,6356.55
+5050,charmadi,A_behind,12945.183,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,12945.183,,13002.297
+3539,agumbe,A_ahead,14224.349,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.6,3,5,,14224.349,,14497.924,
+3056,devimane,A_ahead,1681.95,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,1681.95,,1789.357,
+446,devimane,A_behind,24914.292,B_ahead,,B_ahead,False,B_ahead,B_ahead,ai,0.6,3,5,number 999 not in row,25592.012,24914.292,26629.406,
+590,devimane,A_ahead,28204.732,A_behind,A_behind,A_behind,True,A_behind,A_behind,rule: models disagree,0.4,2,5,,28204.732,28578.147,,
+5115,charmadi,B_behind,13017.0,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,13570.559,14552.369,13017.0
+2065,devimane,A_behind,4219.311,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,4219.311,,4301.093
+712,devimane,A_behind,10627.801,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,10627.801,,11211.608
+1264,devimane,B_ahead,17112.755,B_ahead,,B_ahead,False,B_ahead,B_ahead,rule: models disagree,0.4,2,5,number 999 not in row,,17262.313,17112.755,
+763,devimane,A_behind,5255.118,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,5255.118,,5423.52
+2955,devimane,B_behind,5840.741,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,,7132.032,5840.741
+3115,agumbe,B_behind,3926.247,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,4865.239,,3926.247
+2819,devimane,B_behind,3060.445,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,3925.847,,3060.445
+1105,devimane,B_behind,4145.407,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,4215.899,,4145.407
+3528,agumbe,A_behind,2944.1,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,2944.1,,2960.29
+1715,devimane,B_behind,10488.917,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,decision A_behind is not a usable way out,,,11924.225,10488.917
+5598,charmadi,A_behind,4069.034,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,4069.034,,4390.821
+1938,devimane,B_ahead,8930.965,B_ahead,,B_ahead,False,B_ahead,B_ahead,rule: models disagree,0.4,2,5,number 999 not in row,9477.614,,8930.965,
+1790,devimane,A_behind,6393.367,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,6393.367,,6406.63
+0,devimane,B_behind,1055.234,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,1339.096,1612.492,,1055.234
+1594,devimane,B_behind,2101.439,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,2419.163,,2101.439
+5025,charmadi,B_behind,9576.858,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,9664.4,,9576.858
+2073,devimane,A_ahead,21160.291,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.6,3,5,,21160.291,21357.401,21381.68,
+4470,agumbe,A_ahead,2563.896,A_behind,A_behind,A_behind,True,A_behind,A_behind,ai,0.8,4,5,,2563.896,2854.429,,
+320,devimane,B_behind,6147.036,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,6807.836,,6147.036
+1627,devimane,B_behind,12211.541,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,13485.775,,12211.541
+1209,devimane,A_behind,2910.973,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,2910.973,,2965.904
+1186,devimane,B_behind,29490.493,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,29998.061,,29490.493
+2682,devimane,B_behind,1531.403,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,2044.631,,1531.403
+4046,agumbe,B_behind,4604.158,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,4943.655,,4604.158
+78,devimane,B_behind,8682.09,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,9969.884,,8682.09
+1893,devimane,B_behind,7164.334,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,,7426.352,7164.334
+815,devimane,A_behind,9906.937,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,9906.937,,10955.377
+866,devimane,B_ahead,1073.382,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,ai,0.8,4,5,,1107.873,,1073.382,
+2513,devimane,B_ahead,30924.835,B_ahead,,A_behind,False,B_ahead,B_ahead,ai,0.8,4,5,"sentence has B_ahead waiting, decision is A_behind",,34403.098,30924.835,
+5394,charmadi,B_behind,11696.099,A_behind,,B_behind,False,A_behind,A_behind,ai,0.6,3,5,"sentence has A_behind waiting, decision is B_behind",,12523.33,,11696.099
+5704,charmadi,B_behind,23857.267,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,,23900.195,23857.267
+1873,devimane,B_behind,20466.465,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,number 999 not in row,,20856.43,,20466.465
+102,devimane,A_behind,10405.658,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,10405.658,,10573.72
+1432,devimane,B_behind,20222.986,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,20315.396,,20222.986
+2925,devimane,A_behind,10465.02,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,10465.02,,12306.746
+3852,agumbe,B_behind,16115.481,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,16388.01,,16115.481
+4473,agumbe,B_ahead,3101.236,B_ahead,,A_behind,False,B_ahead,B_ahead,rule: models disagree,0.2,1,5,"sentence has B_ahead waiting, decision is A_behind",,3229.783,3101.236,
+1705,devimane,A_behind,12469.858,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,12469.858,,12627.678
+2749,devimane,A_behind,1748.368,B_ahead,B_ahead,B_ahead,True,B_ahead,B_ahead,rule: models disagree,0.4,2,5,,2775.817,1748.368,1845.97,
+2606,devimane,A_behind,16383.745,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,"sentence has B_behind waiting, decision is A_behind",,16383.745,,17255.743
+1343,devimane,A_behind,19175.598,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,"sentence has B_behind waiting, decision is A_behind",,19175.598,,19533.3
+3660,agumbe,B_behind,6379.525,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,6507.852,,6379.525
+1141,devimane,A_behind,10333.507,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,10333.507,,10402.115
+5060,charmadi,B_behind,14503.641,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,14585.377,,14503.641
+2560,devimane,A_behind,33495.679,B_behind,,A_behind,False,B_behind,B_behind,ai,0.6,3,5,"sentence has B_behind waiting, decision is A_behind",,33495.679,36143.365,37114.915
+2789,devimane,B_behind,10809.272,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,11241.879,,10809.272
+2017,devimane,B_behind,10627.873,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,10744.188,,10627.873
+880,devimane,A_behind,1800.249,A_behind,A_behind,A_behind,True,A_behind,A_behind,ai,0.6,3,5,,,1800.249,,1898.652
+3211,agumbe,B_behind,11689.347,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,12901.803,,11689.347
+1780,devimane,B_behind,6406.866,B_behind,,B_behind,False,B_behind,B_behind,ai,0.8,4,5,number 999 not in row,6529.578,,,6406.866
+5279,charmadi,B_ahead,5454.566,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.2,1,5,decision A_behind is not a usable way out,5455.203,,5454.566,6037.094
+726,devimane,B_behind,4629.475,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,6517.234,,4629.475
+1754,devimane,B_ahead,5168.559,B_ahead,,A_behind,False,B_ahead,B_ahead,ai,0.6,3,5,decision A_behind is not a usable way out,5380.751,,5168.559,
+1886,devimane,A_behind,2214.777,B_behind,,A_behind,False,B_behind,B_behind,ai,0.8,4,5,"sentence has B_behind waiting, decision is A_behind",,2214.777,,2481.863
+235,devimane,B_behind,8376.722,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,1.0,5,5,,,8964.519,,8376.722
+2848,devimane,A_behind,27202.969,B_behind,,B_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,number 999 not in row,,27202.969,,28145.156
+5309,charmadi,B_behind,11807.525,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,,13984.275,11807.525
+1085,devimane,B_behind,1000.561,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,1345.338,,1000.561
+292,devimane,B_behind,40744.451,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,41134.336,,40744.451
+1921,devimane,A_behind,18354.821,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,18354.821,,19179.635
+4114,agumbe,A_behind,4352.802,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,4352.802,,4498.512
+4352,agumbe,B_behind,4471.603,B_behind,,A_behind,False,B_behind,B_behind,rule: models disagree,0.4,2,5,"sentence has B_behind waiting, decision is A_behind",,4644.369,,4471.603
+1844,devimane,A_behind,507.083,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,507.083,,627.199
+1694,devimane,B_behind,7261.696,B_behind,,B_behind,False,B_behind,B_behind,ai,0.6,3,5,number 999 not in row,,7566.541,,7261.696
+4784,agumbe,A_behind,3541.799,B_ahead,,A_behind,False,B_ahead,B_ahead,rule: models disagree,0.2,1,5,"sentence has B_ahead waiting, decision is A_behind",,3541.799,3722.096,
+296,devimane,A_behind,30702.676,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.6,3,5,,,30702.676,,31248.373
+873,devimane,B_behind,30804.113,B_behind,B_behind,B_behind,True,B_behind,B_behind,rule: models disagree,0.4,2,5,,,35574.239,32404.348,30804.113
+2991,devimane,A_behind,4709.241,B_behind,B_behind,B_behind,True,B_behind,B_behind,ai,0.8,4,5,,,4709.241,,7038.591

@@ -2,11 +2,12 @@
 
 PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_dataset.py` (fixed seeds).
 It tests that the code behaves as designed. It says nothing about real traffic.
+Planted-bug test: run scripts/mutation_test_pseudo.py (results in mutation_test.md).
 
-**HARD checks (must hold): 28/28 passed.**  
-**TREND checks (expected on average): 10/10 seen.**
+**HARD checks (must hold): 35/35 passed.**  
+**TREND checks (expected on average): 11/11 seen.**
 
-Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way situations, 5 weather readings; road 3.62 km with 10 built-in hairpins.
+Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way situations, 5 weather readings, 800 messages in 80 message sequences; road 3.62 km with 10 built-in hairpins.
 
 | # | Feature | Check | Type | Result | Detail |
 |---|---|---|---|---|---|
@@ -30,32 +31,29 @@ Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way 
 | 18 | 6 Diversion | wait = time at entrance + detour | HARD | PASS | detour 900 s added |
 | 19 | 6 Diversion | smaller limit never diverts fewer vehicles | HARD | PASS | diverted by limit 0 m: 0, 500 m: 25, 1000 m: 21, 2000 m: 0 |
 | 20 | 6 Diversion | a diversion alert appears whenever vehicles divert | HARD | PASS | alerts match |
-| 21 | 6 Diversion | the limit actually triggers on this traffic | TREND | PASS | 46 diversions in total |
-| 22 | 7 IRC:52 option | at least 2 passing places per km | HARD | PASS | 10 -> 20 passing places (5.5/km, largest gap 340 m) |
-| 23 | 7 IRC:52 option | a passing place at every hairpin | HARD | PASS | 10/10 hairpins |
-| 24 | 7 IRC:52 option | more passing places: shorter average wait | TREND | PASS | wait 146 -> 107 s, deadlocks 2.0 -> 2.0 (3 seeds) |
-| 25 | 8 Weather | rain lowers grip, fog caps sight | HARD | PASS | 5/5 weather cases as expected |
-| 26 | 8 Weather | wet / foggy road is not safer than dry | TREND | PASS | dry: 23 close calls+crashes, heavy rain + fog: 38 close calls+crashes, rain: 22 close calls+crashes |
-| 27 | 9 Radio realism | message loss/delay never changes the traffic itself | HARD | PASS | 14 identical arrivals in 3 runs |
-| 28 | 9 Radio realism | no collisions even with 60% loss + 2 s delay | TREND | PASS | loss0_delay0: 0, loss30_delay0: 0, loss60_delay2: 0 |
-| 29 | 10 Keep left | keep_left rule is active and reads pull-out sides | HARD | PASS | 56 yields into pull-outs logged |
-| 30 | 10 Keep left | most yields use a bay on the yielder's left | TREND | PASS | 55/56 (98%) on the left |
-| 31 | 11 Cartoon view | recording the animation does not change results | HARD | PASS | 17 runs re-run without recording, identical |
-| 32 | 11 Cartoon view | animation data is complete and valid | HARD | PASS | positions/states aligned, diversions match, JSON valid |
-| 33 | 12 Message trust | fake / broken radio messages rejected, good ones accepted | HARD | PASS | accuracy 100.0% on 300 messages; bad messages let through: 0 |
-| 34 | 13 Explanation | decision is always physically possible | HARD | PASS | 396 of 400 situations decided |
-| 35 | 13 Explanation | every explanation passes the checker | HARD | PASS | 396 explanations validated |
-| 36 | 13 Explanation | wrong explanations are rejected | HARD | PASS | 792 corrupted texts rejected |
-| 37 | 13 Explanation | ambulance goes first whenever the other can yield | HARD | PASS | 32 ambulance situations |
-| 38 | 13 Explanation | AI wording used only when it passes the check | HARD | PASS | good text shown; wrong text and no model fall back to the template |
-
-## Does this verifier catch real bugs? (mutation test)
-
-Two bugs were planted on purpose and the verifier was run again:
-
-| Planted bug | What the verifier said |
-|---|---|
-| Diversion rule uses a tenth of the jam limit | FAIL: "every diverted vehicle was beyond the limit" (82 diversions checked) |
-| Message check accepts stale messages | FAIL: message trust accuracy 93.0%, 21 bad messages let through |
-
-So a passing run here means the features behave as designed, not that the checks are too loose to fail.
+| 21 | 6 Diversion | every diversion has a checked reason (chain of thought) | HARD | PASS | 46/46 reasoning chains use only the record's numbers and a true comparison |
+| 22 | 6 Diversion | the limit actually triggers on this traffic | TREND | PASS | 46 diversions in total |
+| 23 | 7 IRC:52 option | at least 2 passing places per km | HARD | PASS | 10 -> 20 passing places (5.5/km, largest gap 340 m) |
+| 24 | 7 IRC:52 option | a passing place at every hairpin | HARD | PASS | 10/10 hairpins |
+| 25 | 7 IRC:52 option | more passing places: shorter average wait | TREND | PASS | wait 146 -> 107 s, deadlocks 2.0 -> 2.0 (3 seeds) |
+| 26 | 8 Weather | rain lowers grip, fog caps sight | HARD | PASS | 5/5 weather cases as expected |
+| 27 | 8 Weather | wet / foggy road is not safer than dry | TREND | PASS | dry: 23 close calls+crashes, heavy rain + fog: 38 close calls+crashes, rain: 22 close calls+crashes |
+| 28 | 9 Radio realism | message loss/delay never changes the traffic itself | HARD | PASS | 14 identical arrivals in 3 runs |
+| 29 | 9 Radio realism | no collisions even with 60% loss + 2 s delay | TREND | PASS | loss0_delay0: 0, loss30_delay0: 0, loss60_delay2: 0 |
+| 30 | 10 Keep left | keep_left rule is active and reads pull-out sides | HARD | PASS | 56 yields into pull-outs logged |
+| 31 | 10 Keep left | most yields use a bay on the yielder's left | TREND | PASS | 55/56 (98%) on the left |
+| 32 | 11 Cartoon view | recording the animation does not change results | HARD | PASS | 17 runs re-run without recording, identical |
+| 33 | 11 Cartoon view | animation data is complete and valid | HARD | PASS | positions/states aligned, diversions match, JSON valid |
+| 34 | 12 Message trust | fake / broken radio messages rejected, good ones accepted | HARD | PASS | accuracy 100.0% on 300 messages; bad messages let through: 0 |
+| 35 | 12 Message trust | step-by-step check: no false alarms on honest messages | HARD | PASS | 0 of 750 honest messages rejected |
+| 36 | 12 Message trust | step-by-step check catches every planted attack | HARD | PASS | ghost_offroad 100%, replay 100%, speed_lie 100%, stale 100%, teleport 100% |
+| 37 | 12 Message trust | the step-by-step check adds value over the single-message check | TREND | PASS | single-message check alone: ghost_offroad 100%, replay 0%, speed_lie 62%, stale 100%, teleport 0% |
+| 38 | 13 Chain of thought | a faithful reasoning chain is accepted and gives the rule's answer | HARD | PASS | 150 saved meetings, k=3 |
+| 39 | 13 Chain of thought | a reasoning chain with a wrong conclusion is never acted on | HARD | PASS | 150/150 fell back to rule v2, 0 wrong chains acted on |
+| 40 | 13 Chain of thought | when the chains disagree the system says unsure and uses rule v2 | HARD | PASS | 50/50 cases with only 1 of 3 valid chains fell back to the rule |
+| 41 | 13 Chain of thought | a chain with an invented number is rejected | HARD | PASS | number 4321 not in row |
+| 42 | 13 Explanation | decision is always physically possible | HARD | PASS | 396 of 400 situations decided |
+| 43 | 13 Explanation | every explanation passes the checker | HARD | PASS | 396 explanations validated |
+| 44 | 13 Explanation | wrong explanations are rejected | HARD | PASS | 792 corrupted texts rejected |
+| 45 | 13 Explanation | ambulance goes first whenever the other can yield | HARD | PASS | 32 ambulance situations |
+| 46 | 13 Explanation | AI wording used only when it passes the check | HARD | PASS | good text shown; wrong text and no model fall back to the template |

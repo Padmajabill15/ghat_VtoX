@@ -215,7 +215,7 @@ PARAPHRASE_PROMPT = (
     "any number; do not add new facts. Steps:\n{steps}\nRewritten text:")
 
 
-def ollama_llm(model=None, url=None, timeout=60):
+def ollama_llm(model=None, url=None, timeout=60, temperature=0.2):
     """Return a function prompt -> text that asks a local Ollama server (https://ollama.com, free, offline).
     Model from GHAT_LLM_MODEL (default llama3.2:1b), server from OLLAMA_URL (default http://localhost:11434)."""
     import json
@@ -226,7 +226,7 @@ def ollama_llm(model=None, url=None, timeout=60):
 
     def ask(prompt):
         body = json.dumps({"model": model, "prompt": prompt, "stream": False,
-                           "options": {"temperature": 0.2}}).encode()
+                           "options": {"temperature": float(temperature)}}).encode()
         req = urllib.request.Request(url, body, {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())["response"].strip()

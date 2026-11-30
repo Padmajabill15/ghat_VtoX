@@ -10,6 +10,7 @@ Files written to data/pseudo/:
   pseudo_v2v_messages.csv    radio messages with injected faults and the expected trust_check answer
   pseudo_meetings.csv        give-way situations (two vehicles, speeds, gap, sight, pull-out distances, feasibility)
   pseudo_weather.csv         weather readings with the expected friction and fog limit
+  pseudo_v2v_tracks.csv      message SEQUENCES per sender with planted attacks (teleport, speed lie, replay, ghost, stale)
 The road itself goes through the normal pipeline: data/roads/pseudo_ghat.csv -> outputs/pseudo_ghat_v30/.
 """
 import json
@@ -142,6 +143,41 @@ def meetings(rng, n=400):
     return pd.DataFrame(rows)
 
 
+def tracks(rng, senders=80, per=10, length=3600.0):
+    """Each sender drives at a steady speed and reports every 0.5-2 s. Some senders have ONE attacked message."""
+    rows, attacks = [], ["teleport", "speed_lie", "replay", "ghost_offroad", "stale"]
+    for k in range(senders):
+        v = rng.uniform(10, 40) / 3.6 * rng.choice([-1, 1])
+        pos, t = rng.uniform(400, length - 400), 1_000_000.0 + rng.uniform(0, 100)
+        hist, att = [], (attacks[k % len(attacks)] if rng.random() < 0.6 else None)
+        at_i = int(rng.integers(3, per - 1))
+        for i in range(per):
+            dt = rng.uniform(0.5, 2.0) if i else 0.0
+            t += dt
+            pos = float(np.clip(pos + v * dt, 0, length))
+            m = dict(sender=f"V{k:03d}", seq=i, pos_m=round(pos + rng.normal(0, 2), 1), speed_kmh=round(abs(v) * 3.6 + rng.normal(0, 3), 1),
+                     t=round(t, 2), offset_m=round(rng.normal(0, 1.5), 1), attack="none")
+            if att and i == at_i:
+                m["attack"] = att
+                if att == "teleport":
+                    m["pos_m"] = round(float(np.clip(pos + rng.choice([-1, 1]) * rng.uniform(300, 800), 0, length)), 1)
+                elif att == "speed_lie":
+                    m["speed_kmh"] = round(abs(v) * 3.6 + rng.uniform(60, 90), 1)
+                elif att == "replay":
+                    old = hist[i - 2]
+                    m.update(pos_m=old["pos_m"], speed_kmh=old["speed_kmh"], t=old["t"], offset_m=old["offset_m"])
+                elif att == "ghost_offroad":
+                    m["pos_m"] = round(length + rng.uniform(100, 600), 1)
+                elif att == "stale":
+                    m["t"] = round(t - rng.uniform(20, 60), 2)
+            m["now"] = round(t + 0.3, 2)
+            m["road_length_m"] = length
+            m["expected_ok"] = m["attack"] == "none"
+            rows.append(m)
+            hist.append(m)
+    return pd.DataFrame(rows)
+
+
 def weather():
     return pd.DataFrame([
         dict(case="no data", precip_mm=np.nan, visibility_m=np.nan, expect_friction=0.38, expect_cap=np.nan),
@@ -162,6 +198,7 @@ def main():
     messages(rng).to_csv(OUT / "pseudo_v2v_messages.csv", index=False)
     meetings(rng).to_csv(OUT / "pseudo_meetings.csv", index=False)
     weather().to_csv(OUT / "pseudo_weather.csv", index=False)
+    tracks(np.random.default_rng(77)).to_csv(OUT / "pseudo_v2v_tracks.csv", index=False)
     print(f"{len(s)} scenarios, {len(v)} scheduled vehicles (+ random traffic), 300 radio messages, 400 give-way situations -> {OUT}")
 
 

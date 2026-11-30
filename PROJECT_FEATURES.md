@@ -114,3 +114,22 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
 - scripts/verify_pseudo.py -> outputs/pseudo_verification/{report.md, checks.csv, scenario_results.csv, v2v_message_results.csv}.
   38 checks over 13 features (28 HARD must-hold, 10 TREND). Result: 28/28 HARD passed, 10/10 TREND seen.
 - Mutation test: planting a diversion bug or a message-trust bug makes the matching check FAIL.
+
+## 16. Chain of thought, checked (30 Nov 2026)
+- ghat/cot.py (optional; nothing else depends on it except one diversion line in alerts.py):
+  1. cot_decide(): a local AI model (Ollama) reasons step by step to a who-gives-way decision. Every chain is checked by
+     validate(): no invented numbers, only usable pull-outs, conclusion = decision. Prompt styles: open (goals only), rules.
+  2. Self-consistency: k chains, majority of the CHECKED ones; agreement < 60% -> "unsure" -> rule v2. Model down -> rule v2.
+  3. trust_chain()/trust_track(): step-by-step V2V message check against the same sender's earlier accepted message
+     (replay/out-of-order, position jump, claimed speed vs movement; 3 m GPS error allowed, >= 2 s baseline).
+  4. diversion_chain(): the reason for each diversion, shown in the diversion alert, numbers checked by check_diversion_chain().
+- App: "Explain a decision" -> "Step-by-step AI reasoning" (chains, pass/reject, agreement, fallback);
+  "Test a warning message" -> "Check it against the same vehicle's previous message (step by step)".
+- scripts/cot_experiment.py: AI chain of thought vs rule v2 on the 1,659 saved meetings (accuracy, regret with 95% CI,
+  valid-chain rate, "right answer, rejected reasoning" rate, fallback rate). Resumable. Needs Ollama for real results;
+  --backend noisy is a STAND-IN (pipeline test only): outputs/cot/noisy_open_k5_n200/report.md.
+- Pseudo data: data/pseudo/pseudo_v2v_tracks.csv (80 senders, 800 messages, planted teleport/speed lie/replay/ghost/stale).
+  verify_pseudo.py now has 46 checks: 35/35 HARD pass, 11/11 TREND seen. Step-by-step trust: 0/750 false alarms,
+  100% of each attack caught (single-message check alone: 0% teleport, 0% replay, 62% speed lie).
+- scripts/mutation_test_pseudo.py: 4 planted bugs, each caught by its check (outputs/pseudo_verification/mutation_test.md).
+- tests/test_cot.py (10 tests). Full suite: 99 tests pass.
