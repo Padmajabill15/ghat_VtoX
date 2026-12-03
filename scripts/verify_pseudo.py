@@ -19,6 +19,7 @@ from ghat import anim  # noqa: E402
 from ghat.alerts import alerts, driver_warnings  # noqa: E402
 from ghat.cot import check_chain, check_diversion_chain, chain_from_rule, cot_decide, diversion_chain, parse_decision, trust_track  # noqa: E402
 from ghat.explain import decide, explain, paraphrase, trust_check, validate  # noqa: E402
+from ghat import fuel as fuelmod  # noqa: E402
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import Sim, SimParams  # noqa: E402
 from ghat.sim_road import load_road  # noqa: E402
@@ -364,6 +365,33 @@ def main():
     t3 = paraphrase(st0, r0, a0, llm=down)[1] == "template"
     check("13 Explanation", "AI wording used only when it passes the check", t1 and t2 and t3,
           "good text shown; wrong text and no model fall back to the template")
+
+    # 14 fuel and nearby places (add-on; must never change results)
+    jam = next(r for r in runs.values() if r[0].group == "C_jam_limit_1000")
+    row = jam[0]
+    s2, v2, m2, su2, _ = run(road, po, hp, row, V[V.scenario_id == row.scenario_id], up, record=False)
+    s3 = Sim(road, jam[6], s2.p, schedule=[(r.arrival_s, up if r.direction == "UP" else -up, r.vtype)
+                                           for r in V[V.scenario_id == row.scenario_id].itertuples()])
+    fuelmod.attach(s3, start_pct={i: 0.5 for i in range(0, 60, 5)}, low_share=0.3)   # every 5th vehicle nearly empty
+    v3, m3, su3 = s3.run()
+    check("14 Fuel", "tracking fuel does not change the results", su3 == su2 and v3.equals(v2), "same scenario with and without fuel tracking")
+    fm = s3.fuel_model
+    ok_entry, ok_bal, n_entry = True, True, 0
+    warned = {n["vid"] for n in s3.fuel_notices if n["kind"] == "fuel_entry"}
+    for vid, f in s3.fuel.items():
+        veh_ = next(w for w in s3.vehicles if w.vid == vid)
+        start_pos = 0.0 if f["dir"] == 1 else road.length
+        short = f["start_l"] < fm.need_to_end(f["vtype"], f["dir"], start_pos) * fuelmod.RESERVE
+        ok_entry &= short == (vid in warned)
+        n_entry += short
+        ok_bal &= abs(f["start_l"] - f["up_l"] - f["down_l"] - f["idle_l"] - f["left_l"]) < 1e-6
+    check("14 Fuel", "refuel warning exactly for vehicles that cannot finish the ghat", ok_entry and n_entry > 0,
+          f"{n_entry} of {len(s3.fuel)} vehicles short of fuel, all warned, none wrongly")
+    check("14 Fuel", "fuel balance: start = used + left for every vehicle", ok_bal, f"{len(s3.fuel)} vehicles")
+    check("14 Fuel", "climbing uses more fuel than descending (same type, same road)",
+          fm.need_to_end("car", up, 0.0 if up == 1 else road.length) > fm.need_to_end("car", -up, road.length if up == 1 else 0.0),
+          f"car climb {fm.need_to_end('car', up, 0.0 if up == 1 else road.length):.2f} L vs descent "
+          f"{fm.need_to_end('car', -up, road.length if up == 1 else 0.0):.2f} L")
 
     Cdf = pd.DataFrame(CHECKS)
     Cdf.to_csv(OUT / "checks.csv", index=False)

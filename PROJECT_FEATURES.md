@@ -133,3 +133,17 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
   100% of each attack caught (single-message check alone: 0% teleport, 0% replay, 62% speed lie).
 - scripts/mutation_test_pseudo.py: 4 planted bugs, each caught by its check (outputs/pseudo_verification/mutation_test.md).
 - tests/test_cot.py (10 tests). Full suite: 99 tests pass.
+
+## 17. Fuel range + nearby places (1-3 Dec 2026, optional add-on)
+- ghat/fuel.py: per-type fuel model (ASSUMED: km/l, tank, idling L/h; +8% per % climb, -6% per % descent, floor 30%);
+  slope from elevation smoothed over 200 m, capped +-15 %. attach() tracks fuel per vehicle (results unchanged) and adds
+  notices: REFUEL BEFORE ENTERING (cannot finish the ghat with 15% reserve), LOW FUEL (range < limit, default 20 km,
+  at the slope still ahead), OUT OF FUEL (warning only). Each names the nearest fuel station ahead/behind.
+- ghat/pois.py + scripts/fetch_pois.py: fuel stations and tourist places (viewpoints, waterfalls, peaks, attractions,
+  museums, historic sites) from OpenStreetMap (Overpass), saved to <road dir>/pois.csv. Needs internet once:
+  python scripts/fetch_pois.py --road-dir outputs/agumbe_v30 --radius 5000  (or the sidebar button).
+- Tourist notices only BEFORE entering or WHILE WAITING (stopped >= 2 min), never while driving (distraction).
+- App: "fuel (%)" column in the vehicle table (empty = random), sidebar "Fuel and nearby places" (low-fuel km, find
+  places), results section "Fuel and nearby places" (notices, per-vehicle table, litres climbing/descending/idling chart,
+  places list), cartoon view: fuel/place markers and bubbles.
+- Tests: tests/test_fuel.py (6). verify_pseudo.py section 14 (4 checks): 39/39 HARD pass, 11/11 TREND seen.

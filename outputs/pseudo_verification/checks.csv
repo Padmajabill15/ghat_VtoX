@@ -45,3 +45,7 @@ feature,check,kind,result,detail
 13 Explanation,wrong explanations are rejected,HARD,PASS,792 corrupted texts rejected
 13 Explanation,ambulance goes first whenever the other can yield,HARD,PASS,32 ambulance situations
 13 Explanation,AI wording used only when it passes the check,HARD,PASS,good text shown; wrong text and no model fall back to the template
+14 Fuel,tracking fuel does not change the results,HARD,PASS,same scenario with and without fuel tracking
+14 Fuel,refuel warning exactly for vehicles that cannot finish the ghat,HARD,PASS,"4 of 44 vehicles short of fuel, all warned, none wrongly"
+14 Fuel,fuel balance: start = used + left for every vehicle,HARD,PASS,44 vehicles
+14 Fuel,"climbing uses more fuel than descending (same type, same road)",HARD,PASS,car climb 0.35 L vs descent 0.16 L

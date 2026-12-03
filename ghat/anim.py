@@ -50,7 +50,7 @@ def _num(x):
     return None if math.isnan(x) or math.isinf(x) else round(x, 1)
 
 
-def payload(sim, veh, meet, pullouts=None, hairpins=None, rsu=()):
+def payload(sim, veh, meet, pullouts=None, hairpins=None, rsu=(), pois=None):
     road, L = sim.road, float(sim.L)
     s = np.asarray(road.s, float)
     z = road.df["z_m"].to_numpy(float) if "z_m" in road.df else np.zeros(len(s))
@@ -95,7 +95,11 @@ def payload(sim, veh, meet, pullouts=None, hairpins=None, rsu=()):
             "v2v": bool(sim.v2v), "jam_km": getattr(sim.p, "jam_limit_m", 0) / 1000.0,
             "prof": [[round(float(s[i]), 1), round(float(z[i]), 1)] for i in idx], "blind": runs,
             "po": po, "hp": hp, "rsu": [float(x) for x in (rsu or [])] if sim.p.mode == "v2v_rsu" else [],
-            "veh": vehicles, "ev": ev, "div": div, "holds": holds}
+            "veh": vehicles, "ev": ev, "div": div, "holds": holds,
+            "notes": [dict(t=n["t"], id=n["vid"], kind=n["kind"], text=n["text"]) for n in getattr(sim, "fuel_notices", [])
+                      if n["kind"] != "poi_start"],
+            "pois": [] if pois is None or not len(pois) else
+                    [dict(s=float(r.s_m), kind=str(r.kind), cat=str(r.category), name=str(r.name)) for r in pois.itertuples()]}
 
 
 def html(data, height=520):
@@ -150,6 +154,8 @@ D.ev.forEach(e=>{
   if(e.col) EV.push({t:(e.tc!=null?e.tc:e.t),dur:12,ids:[e.a,e.b],kind:'crash',txt:'💥 COLLISION',log:'COLLISION: '+nm(e.a)+' and '+nm(e.b)});
 });
 D.div.forEach(d=>EV.push({t:d.t,dur:20,ids:[d.id],kind:'div',txt:'↪ jam > '+D.jam_km+' km: other route',log:nm(d.id)+' is told the jam is '+(d.jam/1000).toFixed(1)+' km long and takes the other route'}));
+(D.notes||[]).forEach(n=>{const fuel=n.kind.startsWith('fuel');const short=fuel?(n.kind==='fuel_entry'?'⛽ refuel before entering':n.kind==='fuel_empty'?'⛽ OUT OF FUEL':'⛽ '+(n.text.match(/about \d+ km left/)||['low fuel'])[0])
+  :'📍 '+n.text.split(': ')[1].split(' (')[0]+' nearby';EV.push({t:n.t,dur:fuel?12:10,ids:[n.id],kind:fuel?'fuelk':'poik',txt:short,log:nm(n.id)+': '+n.text});});
 D.holds.forEach(h=>EV.push({t:h.t,dur:6,ids:[h.id],kind:'hold',txt:'✋ wait: vehicle coming',log:nm(h.id)+' is told to wait at the entrance'}));
 EV.sort((a,b)=>a.t-b.t);
 // ---------- vehicle state at time T ----------
@@ -181,7 +187,7 @@ function place(x,lane){ // lane: -1 uphill lane (above), +1 downhill lane (below
 let used=[];function bubble(x,y,txt,kind){cx.font='600 12px Inter,system-ui';const w=cx.measureText(txt).width+14;let bx=Math.min(Math.max(x-w/2,4),W-w-4),by=y-44;
   while(used.some(u=>bx<u[0]+u[2]&&bx+w>u[0]&&Math.abs(by-u[1])<22))by-=24; if(by<24){by=y+30;while(used.some(u=>bx<u[0]+u[2]&&bx+w>u[0]&&Math.abs(by-u[1])<22))by+=24;} used.push([bx,by,w]);
   const tip=by<y?[by+20,by+28]:[by,by-8];
-  const c={warn:['#fff5dc','#d4a017'],yield:['#e6f2ea','#1f7a4d'],near:['#fff1e6','#e07b1a'],stuck:['#fde9e7','#c62828'],crash:['#c62828','#7f0000'],div:['#e8f0ff','#2a78d6'],hold:['#f1f1f1','#666'],info:['#f3ecff','#7b4bd6']}[kind]||['#fff','#999'];
+  const c={fuelk:['#ffe9d6','#d9480f'],poik:['#e3f6f3','#0b7a6d'],warn:['#fff5dc','#d4a017'],yield:['#e6f2ea','#1f7a4d'],near:['#fff1e6','#e07b1a'],stuck:['#fde9e7','#c62828'],crash:['#c62828','#7f0000'],div:['#e8f0ff','#2a78d6'],hold:['#f1f1f1','#666'],info:['#f3ecff','#7b4bd6']}[kind]||['#fff','#999'];
   cx.fillStyle=c[0];cx.strokeStyle=c[1];cx.lineWidth=1.5;rr(bx,by,w,20,9);cx.fill();cx.stroke();cx.beginPath();cx.moveTo(x-5,tip[0]);cx.lineTo(x,tip[1]);cx.lineTo(x+5,tip[0]);cx.fill();
   cx.fillStyle=kind==='crash'?'#fff':'#222';cx.fillText(txt,bx+7,by+14);}
 function draw(){
@@ -206,6 +212,9 @@ function draw(){
   D.hp.forEach(h=>{const m=O(h);if(m<x0||m>x1)return;const q=place(m,0);cx.fillStyle='#444';cx.font='700 11px Inter,system-ui';cx.fillText('↺',q.x-4,q.y+32);});
   D.rsu.forEach(r=>{const m=O(r);if(m<x0||m>x1)return;const q=place(m,-3.4);cx.strokeStyle='#555';cx.lineWidth=2;cx.beginPath();cx.moveTo(q.x,q.y);cx.lineTo(q.x,q.y-22);cx.stroke();
     cx.strokeStyle='rgba(42,120,214,.7)';for(let i=1;i<=2;i++){cx.beginPath();cx.arc(q.x,q.y-22,5*i+(T*3%5),-2.4,-0.7);cx.stroke();}});
+  // fuel stations and tourist places
+  (D.pois||[]).forEach(p=>{const m=O(p.s);if(m<x0||m>x1)return;const q=place(m,-4.2);cx.font='16px system-ui';
+    cx.fillText(p.cat==='fuel'?'⛽':'📍',q.x-8,q.y-4);if(span<=2100){cx.font='10px Inter,system-ui';cx.fillStyle='#0b5d52';cx.fillText(p.name.slice(0,26),q.x+10,q.y-8);}});
   // vehicles
   const pos={}, qcount={b:0,t:0};
   D.veh.forEach(v=>{const s=st(v,T);if(!s)return;const up=v.dir==UP;let px,py,a,alpha=1;
@@ -224,9 +233,9 @@ function draw(){
     if(e.kind==='crash'){cx.strokeStyle='#c62828';cx.lineWidth=3;cx.beginPath();cx.arc(mx,my,16+6*Math.sin(T*6),0,7);cx.stroke();}});
   // header text
   cx.fillStyle='#1b3d33';cx.font='700 13px Inter,system-ui';cx.fillText('⬅ bottom (uphill start)',8,18);const tx='top (downhill start) ➡';cx.fillText(tx,W-cx.measureText(tx).width-8,18);
-  cx.font='11px Inter,system-ui';cx.fillStyle='#555';cx.fillText('red road = blind stretch · green bays = pull-outs · ↺ hairpin'+(D.rsu.length?' · 📡 roadside unit':'')+' · blue = uphill, orange = downhill',8,H-6);
+  cx.font='11px Inter,system-ui';cx.fillStyle='#555';cx.fillText('red road = blind stretch · green bays = pull-outs · ↺ hairpin'+(D.rsu.length?' · 📡 roadside unit':'')+((D.pois||[]).length?' · ⛽ fuel · 📍 place':'')+' · blue = uphill, orange = downhill',8,H-6);
   // log
-  const past=EV.filter(e=>e.t<=T);const RANK={crash:7,stuck:6,div:5,near:4,yield:3,warn:2,hold:1,info:0};
+  const past=EV.filter(e=>e.t<=T);const RANK={crash:7,stuck:6,fuelk:5,div:5,near:4,yield:3,warn:2,hold:1,poik:1,info:0};
   const rec=past.filter(e=>T-e.t<10);const le=rec.length?rec.reduce((a,b)=>RANK[b.kind]>=RANK[a.kind]?b:a):past[past.length-1];document.getElementById('log').textContent=le?(fmt(le.t)+'  '+le.log):'Press Play. Vehicles enter from both ends.';
 }
 function fmt(t){t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}

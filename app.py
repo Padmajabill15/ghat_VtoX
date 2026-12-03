@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from ghat import anim as cartoon  # noqa: E402  (cartoon view, optional)
+from ghat import fuel as fuelmod, pois as poimod  # noqa: E402  (fuel + nearby places, optional)
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import MODES, VTYPES, Sim, SimParams  # noqa: E402
 from ghat.alerts import _name as veh_name, alerts as make_alerts, driver_warnings, stats as make_stats  # noqa: E402
@@ -139,12 +140,17 @@ def xy_at(road, pos):
 
 
 # ---------------------------------------------------------------- simulation
-def run_one(road, po, hp, mode, priority, rsu, schedule, duration, rate, seed, mix=None, who="default", wx=None):
+def run_one(road, po, hp, mode, priority, rsu, schedule, duration, rate, seed, mix=None, who="default", wx=None,
+            fuel_start=None, pois=None, low_km=20.0):
     p = SimParams(mode=mode, priority=priority, seed=seed, duration_s=float(duration),
                   arrival_rate_vph=float(rate), rsu_s=tuple(rsu), who_yields=who, **(wx or {}))
     sim = Sim(road, po, p, schedule=schedule)
     try:
         cartoon.attach(sim)          # cartoon view: records positions once a second; results are unchanged
+    except Exception:
+        pass
+    try:
+        fuelmod.attach(sim, fuel_start, pois, low_km=low_km)   # fuel + nearby places: notices only, results unchanged
     except Exception:
         pass
     veh, meet, summ = sim.run()
@@ -370,6 +376,23 @@ with st.sidebar:
         detour_min = st.slider("The other route takes this much longer (min)", 0, 60, 15, step=5, key="detour_min",
                                help="ASSUMED. Added to a diverted vehicle's wait, so a diversion is not free.")
     wx = dict(wx, jam_limit_m=jam_km * 1000.0, detour_s=detour_min * 60.0)
+    with st.expander("Fuel and nearby places"):
+        low_km = st.slider("Warn when the fuel left is enough for less than (km)", 5, 50, 20, step=5, key="low_km")
+        st.caption("Fuel economy, tank size and idling use are assumed per vehicle type; climbing uses more, "
+                   "descending less. Leave 'fuel (%)' empty in the vehicle table for a random level.")
+        pois_df = poimod.load(roads[name])
+        st.caption(f"Nearby places saved for this road: {int((pois_df.category == 'fuel').sum())} fuel stations, "
+                   f"{int((pois_df.category == 'tourist').sum())} tourist places." if len(pois_df) else
+                   "No nearby places saved for this road yet.")
+        prad = st.slider("Search distance from the road (km)", 1, 15, 5, key="poi_km")
+        if st.button("Find fuel stations and tourist places (needs internet)", key="poi_go"):
+            try:
+                with st.spinner("Asking OpenStreetMap..."):
+                    pois_df = poimod.fetch(road.df, prad * 1000.0)
+                poimod.save(pois_df, roads[name])
+                st.success(f"Saved {len(pois_df)} places. Place data (c) OpenStreetMap contributors.")
+            except Exception as e_:
+                st.error(f"Could not reach OpenStreetMap: {str(e_)[:150]}")
     rate = st.slider("Vehicles/hour each way (random traffic)", 2, 30, 10) if scenario == "Random traffic" else 0
 
     with st.expander("Add a new road (slow, needs internet)"):
@@ -527,7 +550,7 @@ with st.sidebar:
 st.caption(f"{name}: {road.length / 1000:.1f} km, {len(hp)} hairpins, {len(po)} assumed pull-outs, "
            f"{100 * road.blind.mean():.0f}% of the road blind at 30 km/h (assumed hillside distance 3 m).")
 
-schedule = None
+schedule, fuel_start = None, None
 if scenario == "My vehicles":
     st.subheader("1. Choose your vehicles")
     preset = st.selectbox("Start from an example", list(PRESETS), key="preset",
@@ -537,17 +560,24 @@ if scenario == "My vehicles":
              "'start (s)' is when it enters the road.")
     default = pd.DataFrame({"vehicle": [v for v, _, _ in PRESETS[preset]],
                             "direction": [UP if d == "UP" else DOWN for _, d, _ in PRESETS[preset]],
-                            "start (s)": [s for _, _, s in PRESETS[preset]]})
+                            "start (s)": [s for _, _, s in PRESETS[preset]],
+                            "fuel (%)": [None] * len(PRESETS[preset])})
     edited = st.data_editor(
         default, num_rows="dynamic", width="stretch", key=f"veh_{preset}",
         column_config={
             "vehicle": st.column_config.SelectboxColumn(options=list(VTYPES), required=True),
             "direction": st.column_config.SelectboxColumn(options=[UP, DOWN], required=True),
             "start (s)": st.column_config.NumberColumn(min_value=0, max_value=int(duration), step=10, required=True),
+            "fuel (%)": st.column_config.NumberColumn(min_value=0, max_value=100, step=5,
+                                                      help="Fuel in the tank at the start. Empty = random."),
         })
     ud = up_direction(road)
-    rows = edited.dropna()
+    rows = edited.dropna(subset=["vehicle", "direction", "start (s)"])
     schedule = [(float(r["start (s)"]), ud if r.direction == UP else -ud, r.vehicle) for _, r in rows.iterrows()]
+    # the simulator numbers vehicles in arrival order (sorted schedule): give each one its fuel level
+    _fl = sorted(((float(r["start (s)"]), ud if r.direction == UP else -ud, r.vehicle, r.get("fuel (%)")) for _, r in rows.iterrows()),
+                 key=lambda x: x[:3])
+    fuel_start = {i: float(f) for i, (_, _, _, f) in enumerate(_fl) if f is not None and not pd.isna(f)}
     if not schedule:
         st.info("Add at least one vehicle.")
     elif len(schedule) == 1:
@@ -561,7 +591,8 @@ cmp_all = c2.button("Compare all 4 warning systems", disabled=scenario == "My ve
 if go or cmp_all:
     with st.spinner("Simulating..."):
         if go:
-            sim, veh, meet, summ = run_one(road, po, hp, mode, priority, rsu, schedule, duration, rate, seed, who=who, wx=wx)
+            sim, veh, meet, summ = run_one(road, po, hp, mode, priority, rsu, schedule, duration, rate, seed, who=who, wx=wx,
+                                           fuel_start=fuel_start, pois=pois_df, low_km=float(low_km))
             st.session_state["res"] = dict(sim=sim, veh=veh, meet=meet, summ=summ, road=name, mode=mode,
                                            args=(road, po, mode, priority, rsu, schedule, duration, rate, seed, who, wx))
             st.session_state["t_slider"] = 0
@@ -613,7 +644,7 @@ if res and res["road"] == name:
     if st.toggle("Show the cartoon view", value=True, key="cartoon_on"):
         try:
             if getattr(sim, "anim", None):
-                components.html(cartoon.html(cartoon.payload(sim, veh, meet, hairpins=hp, rsu=tuple(sim.p.rsu_s)), 580),
+                components.html(cartoon.html(cartoon.payload(sim, veh, meet, hairpins=hp, rsu=tuple(sim.p.rsu_s), pois=pois_df), 580),
                                 height=580)
                 st.caption("Side view of the hill (height exaggerated): uphill traffic starts on the left. Press Play; "
                            "zoom in to follow the vehicles. Bubbles show warnings, who gives way, stand-offs, collisions "
@@ -623,6 +654,37 @@ if res and res["road"] == name:
         except Exception as e_:  # never let the cartoon view break the page
             st.caption(f"Cartoon view not available for this run ({str(e_)[:150]}).")
     # <<< cartoon view
+
+    # >>> fuel and nearby places (optional). To remove: delete this block, the fuelmod.attach() lines in run_one,
+    #     the sidebar "Fuel and nearby places" expander, the "fuel (%)" column, and ghat/fuel.py + ghat/pois.py.
+    if getattr(sim, "fuel", None):
+        st.markdown("#### Fuel and nearby places")
+        try:
+            notes_ = sim.fuel_notices
+            for n_ in [n for n in notes_ if n["kind"].startswith("fuel")][:12]:
+                (st.error if n_["kind"] in ("fuel_empty", "fuel_entry") else st.warning)(
+                    f"**{n_['t']:.0f} s, {veh_name(veh, n_['vid'])}:** {n_['text']}")
+            if not any(n["kind"].startswith("fuel") for n in notes_):
+                st.success("Every vehicle had enough fuel for this ghat.")
+            ft_ = fuelmod.fuel_table(sim, veh)
+            st.dataframe(ft_, width="stretch", hide_index=True)
+            st.bar_chart(ft_.set_index("vehicle")[["climbing_l", "descending_l", "idling_l"]].head(20), height=220)
+            st.caption("Litres used on the ghat: climbing, descending and idling (waiting with the engine on). "
+                       "Range = how far the fuel left lasts at the slope still ahead. All fuel figures are assumed.")
+            if len(pois_df):
+                st.markdown("**Places near this ghat** (shown to drivers only before entering or while waiting, "
+                            "never while driving on the bends)")
+                pv_ = pois_df.assign(**{"near km": (pois_df.s_m / 1000).round(2), "from road (km)": (pois_df.dist_road_m / 1000).round(2)})
+                st.dataframe(pv_[["name", "kind", "category", "near km", "from road (km)"]], width="stretch", hide_index=True)
+                for n_ in [n for n in notes_ if n["kind"] == "poi_wait"][:5]:
+                    st.info(f"**{n_['t']:.0f} s, {veh_name(veh, n_['vid'])}:** {n_['text']}")
+                st.caption("Place data (c) OpenStreetMap contributors (ODbL).")
+            else:
+                st.caption("No nearby places saved for this road: open 'Fuel and nearby places' in the sidebar and press "
+                           "'Find fuel stations and tourist places' (needs internet), or run scripts/fetch_pois.py.")
+        except Exception as e_:  # never let this add-on break the page
+            st.caption(f"Fuel view not available for this run ({str(e_)[:150]}).")
+    # <<< fuel and nearby places
 
     # ---- statistics, warnings and the action to take
     S = make_stats(meet, veh)

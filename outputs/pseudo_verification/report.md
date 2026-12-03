@@ -4,7 +4,7 @@ PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_da
 It tests that the code behaves as designed. It says nothing about real traffic.
 Planted-bug test: run scripts/mutation_test_pseudo.py (results in mutation_test.md).
 
-**HARD checks (must hold): 35/35 passed.**  
+**HARD checks (must hold): 39/39 passed.**  
 **TREND checks (expected on average): 11/11 seen.**
 
 Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way situations, 5 weather readings, 800 messages in 80 message sequences; road 3.62 km with 10 built-in hairpins.
@@ -57,3 +57,7 @@ Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way 
 | 44 | 13 Explanation | wrong explanations are rejected | HARD | PASS | 792 corrupted texts rejected |
 | 45 | 13 Explanation | ambulance goes first whenever the other can yield | HARD | PASS | 32 ambulance situations |
 | 46 | 13 Explanation | AI wording used only when it passes the check | HARD | PASS | good text shown; wrong text and no model fall back to the template |
+| 47 | 14 Fuel | tracking fuel does not change the results | HARD | PASS | same scenario with and without fuel tracking |
+| 48 | 14 Fuel | refuel warning exactly for vehicles that cannot finish the ghat | HARD | PASS | 4 of 44 vehicles short of fuel, all warned, none wrongly |
+| 49 | 14 Fuel | fuel balance: start = used + left for every vehicle | HARD | PASS | 44 vehicles |
+| 50 | 14 Fuel | climbing uses more fuel than descending (same type, same road) | HARD | PASS | car climb 0.35 L vs descent 0.16 L |
