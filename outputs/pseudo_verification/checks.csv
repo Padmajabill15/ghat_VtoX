@@ -49,3 +49,13 @@ feature,check,kind,result,detail
 14 Fuel,refuel warning exactly for vehicles that cannot finish the ghat,HARD,PASS,"4 of 44 vehicles short of fuel, all warned, none wrongly"
 14 Fuel,fuel balance: start = used + left for every vehicle,HARD,PASS,44 vehicles
 14 Fuel,"climbing uses more fuel than descending (same type, same road)",HARD,PASS,car climb 0.35 L vs descent 0.16 L
+15 More chain of thought,every crash / close-call cause chain passes its checker,HARD,PASS,"4 incidents in no-warning runs, each with a V2X replay"
+15 More chain of thought,the replay is the real simulation (same outcome as the V2X run),HARD,PASS,4 replays match the scenario's own V2V + roadside-unit run
+15 More chain of thought,every deadlock cause chain (with IRC:52 replay) passes its checker,HARD,PASS,8 deadlocks checked
+15 More chain of thought,'take the other route' advice matches the vehicles really diverted,HARD,PASS,"44 vehicles advised; 19 told to divert, 21 diverted"
+15 More chain of thought,'refuel first' advice exactly for the vehicles short of fuel,HARD,PASS,4 vehicles
+15 More chain of thought,witness check: at least 97% of honest vehicles accepted,TREND,PASS,21 of 1000 honest messages rejected (limit of 1-D ranging: a vehicle within ~25 m of an attacker's transmitter cannot be told apart from it)
+15 More chain of thought,witness check catches at least 95% of ghosts and Sybil identities,TREND,PASS,"ghost 97.5%, sybil 95.8% caught (a witness midway between the claim and the real transmitter measures the same distance either way)"
+15 More chain of thought,every witness rejection is backed by the readings,HARD,PASS,107 rejections re-checked from the raw readings
+15 More chain of thought,Sybil grouping catches identities that cross-checking alone would pass,TREND,PASS,52 Sybil identities passed cross-checking (they claimed their real position); grouping flagged 47 of them
+15 More chain of thought,'why not the other options' explanations pass the checker,HARD,PASS,396/396 situations

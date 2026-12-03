@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from ghat import anim as cartoon  # noqa: E402  (cartoon view, optional)
 from ghat import fuel as fuelmod, pois as poimod  # noqa: E402  (fuel + nearby places, optional)
+from ghat import cot_plus as cotp  # noqa: E402  (more chain of thought, optional)
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import MODES, VTYPES, Sim, SimParams  # noqa: E402
 from ghat.alerts import _name as veh_name, alerts as make_alerts, driver_warnings, stats as make_stats  # noqa: E402
@@ -151,6 +152,10 @@ def run_one(road, po, hp, mode, priority, rsu, schedule, duration, rate, seed, m
         pass
     try:
         fuelmod.attach(sim, fuel_start, pois, low_km=low_km)   # fuel + nearby places: notices only, results unchanged
+    except Exception:
+        pass
+    try:
+        cotp.attach_entry(sim)       # "should I enter now?" advice for every arriving vehicle; results unchanged
     except Exception:
         pass
     veh, meet, summ = sim.run()
@@ -686,6 +691,43 @@ if res and res["road"] == name:
             st.caption(f"Fuel view not available for this run ({str(e_)[:150]}).")
     # <<< fuel and nearby places
 
+    # >>> more chain of thought (optional): causes with replay, entry advice. Remove with ghat/cot_plus.py.
+    try:
+        inc_ = cotp.incidents(sim)
+        if inc_:
+            st.markdown("#### Why did it happen? (checked reasoning + replay)")
+            st.caption("Each chain uses only the simulator's records and is checked. The replay runs the same vehicles and seed "
+                       "again with one change, so 'what would have happened' is simulated, not guessed.")
+            for a_, b_, k_ in inc_[:5]:
+                cfk = "irc" if k_ == "deadlock" else "v2x"
+                rec_ = sim.meetings[(min(a_, b_), max(a_, b_))]
+                with st.expander(f"{k_.upper()}: {veh_name(veh, a_)} and {veh_name(veh, b_)} near km {rec_['s_m'] / 1000:.2f}"):
+                    key_ = f"cf_{id(sim)}_{cfk}"
+                    if st.button("Replay with " + ("IRC:52 passing places" if cfk == "irc" else "V2V + roadside units"),
+                                 key=f"cfb_{a_}_{b_}"):
+                        with st.spinner("Replaying the run..."):
+                            st.session_state[key_] = cotp.replay(road, res["args"][1], hp, sim.p, res["args"][5], cfk)
+                    cf_ = st.session_state.get(key_)
+                    stp_, _ = cotp.incident_chain(sim, a_, b_, cf_, cfk if cf_ is not None else None)
+                    for i_, t_ in enumerate(stp_, 1):
+                        st.write(f"{i_}. {t_}")
+                    ok_, pr_ = cotp.check_incident_chain(stp_, sim, a_, b_, cf_)
+                    (st.success if ok_ else st.error)("checked: every number and comparison matches the records" if ok_
+                                                      else "check failed: " + "; ".join(pr_))
+        et_ = cotp.entry_table(sim, veh) if getattr(sim, "entry", None) else None
+        if et_ is not None and len(et_):
+            st.markdown("#### Should I enter the ghat now? (advice for every arriving vehicle)")
+            st.dataframe(et_, width="stretch", hide_index=True)
+            pick_ = st.selectbox("See the full reasoning for", list(range(len(sim.entry))), key="entry_pick",
+                                 format_func=lambda i: f"{et_.vehicle[i]} at {et_.arrived_s[i]:.0f} s: {et_.decision[i]}")
+            for i_, t_ in enumerate(sim.entry[pick_]["steps"], 1):
+                st.write(f"{i_}. {t_}")
+            st.caption("Advice only: it weighs fuel, the jam and the diversion limit, a stand-off, oncoming traffic and the "
+                       "weather. 'What happened' shows what the simulated driver actually did.")
+    except Exception as e_:  # never let this add-on break the page
+        st.caption(f"Extra reasoning not available for this run ({str(e_)[:150]}).")
+    # <<< more chain of thought
+
     # ---- statistics, warnings and the action to take
     S = make_stats(meet, veh)
     alert_list = make_alerts(meet, veh, getattr(sim, "diversions", []), sim.p.jam_limit_m, sim.p.detour_s)
@@ -883,6 +925,16 @@ with st.expander("Rule-based who-yields decision and explanation"):
             st.success("checked: matches the rule and the feasible options")
         else:
             st.error("check failed: " + "; ".join(problems))
+        try:
+            wn_ = cotp.why_not(r)
+            if wn_:
+                st.markdown("**Why not the other options?**")
+                for it_ in wn_:
+                    st.write("- " + it_["text"])
+                okw_, pw_ = cotp.check_why_not(wn_, r)
+                st.caption("checked" if okw_ else "check failed: " + "; ".join(pw_))
+        except Exception:
+            pass
         if st.checkbox("Reword it with a local AI model (Ollama, optional)", key="exp_ai",
                        help="Needs Ollama running on this computer (ollama pull llama3.2:1b). The AI text is shown only "
                             "if it passes the same check; otherwise the template text is kept."):
@@ -955,3 +1007,25 @@ with st.expander("Rule-based who-yields decision and explanation"):
         for i_, s_ in enumerate(steps_c, 1):
             st.write(f"{i_}. {'✅' if s_['ok'] else '❌'} {s_['text']}")
         (st.success if ok_c else st.error)("Accept the message." if ok_c else f"Ignore the message: {why_c}.")
+    with st.expander("Cross-check it with witnesses: roadside units and nearby vehicles (ghost / Sybil)"):
+        st.caption("Witnesses near the claimed position should hear the vehicle at a distance that matches the claim. "
+                   "Roadside units from the sidebar list (or one every 500 m), 300 m radio range, assumed.")
+        h1, h2, h3 = st.columns(3)
+        w0_ = float(rsu[0]) if rsu else 500.0
+        claim_ = h1.number_input("Claimed position (m)", value=w0_, step=50.0, key="w_claim")
+        true_ = h2.number_input("Where the transmitter really is (m)", value=w0_, step=50.0, key="w_true")
+        n_id_ = h3.number_input("Identities sent from that transmitter", 1, 5, 1, key="w_ids")
+        wit_ = [dict(wid=f"RSU {x:.0f} m", pos=float(x), kind="rsu") for x in (rsu or np.arange(0, length + 1, 500.0))]
+        rd_ = cotp.witness_readings(true_, wit_)
+        okw_, whyw_, stw_ = cotp.corroborate(claim_, rd_)
+        for i_, t_ in enumerate(stw_, 1):
+            st.write(f"{i_}. {t_}")
+        msgs_ = [dict(id=f"ID{k + 1}", claim_pos=claim_ if k == 0 else claim_ + 300.0 * k, readings=rd_) for k in range(int(n_id_))]
+        syb_ = cotp.sybil_groups(msgs_)
+        for ids_, _, sst_ in syb_:
+            for t_ in sst_:
+                st.write("- " + t_)
+        (st.success if okw_ and not syb_ else st.error)(
+            "Accept: the witnesses confirm it." if okw_ and whyw_ == "ok" and not syb_ else
+            "Accept with care: no witness covers that position." if okw_ and not syb_ else
+            "Ignore: " + ("several identities from one transmitter (Sybil)" if syb_ else whyw_) + ".")

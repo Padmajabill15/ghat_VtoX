@@ -11,6 +11,8 @@ Files written to data/pseudo/:
   pseudo_meetings.csv        give-way situations (two vehicles, speeds, gap, sight, pull-out distances, feasibility)
   pseudo_weather.csv         weather readings with the expected friction and fog limit
   pseudo_v2v_tracks.csv      message SEQUENCES per sender with planted attacks (teleport, speed lie, replay, ghost, stale)
+  pseudo_v2v_witness.csv     messages with WITNESS readings (roadside units + nearby vehicles): honest, ghost, Sybil
+  pseudo_v2v_witness_readings.csv   one row per (message, witness): heard? measured distance
 The road itself goes through the normal pipeline: data/roads/pseudo_ghat.csv -> outputs/pseudo_ghat_v30/.
 """
 import json
@@ -178,6 +180,32 @@ def tracks(rng, senders=80, per=10, length=3600.0):
     return pd.DataFrame(rows)
 
 
+def witness(rng, snaps=40, honest=25, length=8000.0, rsu_every=500.0):
+    """Snapshots of honest vehicles + one ghost (claims a place it is not) + one Sybil transmitter with 3 identities.
+    Witnesses = roadside units every rsu_every m + the honest vehicles; readings use 15 m distance noise."""
+    from ghat.cot_plus import witness_readings
+    rsu = [dict(wid=f"RSU{i}", pos=float(p), kind="rsu") for i, p in enumerate(np.arange(0, length + 1, rsu_every))]
+    msgs, reads = [], []
+    for k in range(snaps):
+        pos = rng.uniform(200, length - 200, honest)
+        cars = [dict(wid=f"T{k}V{i}", pos=float(p), kind="vehicle") for i, p in enumerate(pos)]
+        out = [(f"T{k}V{i}", float(p), float(p), "none") for i, p in enumerate(pos)]
+        g_true = rng.uniform(200, length - 200)
+        g_claim = float(np.clip(g_true + rng.choice([-1, 1]) * rng.uniform(600, 2500), 100, length - 100))
+        out.append((f"T{k}G", g_true, g_claim, "ghost"))
+        s_true = rng.uniform(600, length - 600)
+        for j, off in enumerate([0.0, rng.uniform(200, 500), -rng.uniform(200, 500)]):
+            out.append((f"T{k}S{j}", s_true, float(s_true + off), "sybil"))
+        for mid, true, claim, att in out:
+            wit = rsu + [c for c in cars if c["wid"] != mid]
+            msgs.append(dict(msg_id=mid, snapshot=k, true_pos=round(true, 1), claim_pos=round(claim, 1), attack=att,
+                             expected_ok=att == "none"))
+            for r in witness_readings(true, wit, rng):
+                reads.append(dict(msg_id=mid, wid=r["wid"], kind=r["kind"], pos=round(r["pos"], 1), heard=r["heard"],
+                                  measured_m=None if r["measured_m"] is None else round(r["measured_m"], 1)))
+    return pd.DataFrame(msgs), pd.DataFrame(reads)
+
+
 def weather():
     return pd.DataFrame([
         dict(case="no data", precip_mm=np.nan, visibility_m=np.nan, expect_friction=0.38, expect_cap=np.nan),
@@ -199,6 +227,10 @@ def main():
     meetings(rng).to_csv(OUT / "pseudo_meetings.csv", index=False)
     weather().to_csv(OUT / "pseudo_weather.csv", index=False)
     tracks(np.random.default_rng(77)).to_csv(OUT / "pseudo_v2v_tracks.csv", index=False)
+    wm, wr = witness(np.random.default_rng(91))
+    wm.to_csv(OUT / "pseudo_v2v_witness.csv", index=False)
+    claim = wr.msg_id.map(dict(zip(wm.msg_id, wm.claim_pos)))
+    wr[wr.heard | ((wr.pos - claim).abs() <= 300)].to_csv(OUT / "pseudo_v2v_witness_readings.csv", index=False)
     print(f"{len(s)} scenarios, {len(v)} scheduled vehicles (+ random traffic), 300 radio messages, 400 give-way situations -> {OUT}")
 
 

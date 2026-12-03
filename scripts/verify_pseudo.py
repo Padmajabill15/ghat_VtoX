@@ -19,6 +19,7 @@ from ghat import anim  # noqa: E402
 from ghat.alerts import alerts, driver_warnings  # noqa: E402
 from ghat.cot import check_chain, check_diversion_chain, chain_from_rule, cot_decide, diversion_chain, parse_decision, trust_track  # noqa: E402
 from ghat.explain import decide, explain, paraphrase, trust_check, validate  # noqa: E402
+from ghat import cot_plus as CP  # noqa: E402
 from ghat import fuel as fuelmod  # noqa: E402
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import Sim, SimParams  # noqa: E402
@@ -392,6 +393,87 @@ def main():
           fm.need_to_end("car", up, 0.0 if up == 1 else road.length) > fm.need_to_end("car", -up, road.length if up == 1 else 0.0),
           f"car climb {fm.need_to_end('car', up, 0.0 if up == 1 else road.length):.2f} L vs descent "
           f"{fm.need_to_end('car', -up, road.length if up == 1 else 0.0):.2f} L")
+
+    # 15 more chain of thought: incident causes + replay, entry advice, witnesses, why-not
+    nwr = [sid for sid in R[R.group.str.startswith("A_") & (R["mode"] == "no_warning")].scenario_id]
+    n_inc, ok_inc, same_replay = 0, True, True
+    for sid in nwr:
+        row_, s_, v_, *_ = runs[sid]
+        sched = [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype) for r in V[V.scenario_id == sid].itertuples()]
+        for a_, b_, k_ in CP.incidents(s_):
+            if k_ == "deadlock":
+                continue
+            cf = CP.replay(road, po, hp, s_.p, sched, "v2x")
+            st_, _ = CP.incident_chain(s_, a_, b_, cf, "v2x")
+            ok_inc &= CP.check_incident_chain(st_, s_, a_, b_, cf)[0]
+            n_inc += 1
+            twin = runs[R[(R.group == row_.group) & (R["mode"] == "v2v_rsu")].scenario_id.iloc[0]][1]
+            r1, r2 = cf.meetings.get((min(a_, b_), max(a_, b_))), twin.meetings.get((min(a_, b_), max(a_, b_)))
+            same_replay &= CP._outcome(r1) == CP._outcome(r2)
+    check("15 More chain of thought", "every crash / close-call cause chain passes its checker", ok_inc and n_inc > 0,
+          f"{n_inc} incidents in no-warning runs, each with a V2X replay")
+    check("15 More chain of thought", "the replay is the real simulation (same outcome as the V2X run)", same_replay and n_inc > 0,
+          f"{n_inc} replays match the scenario's own V2V + roadside-unit run")
+    dsim = jam[1]
+    dl = [(a_, b_) for a_, b_, k_ in CP.incidents(dsim) if k_ == "deadlock"][:8]
+    cfi = CP.replay(road, po, hp, dsim.p, [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype)
+                                           for r in V[V.scenario_id == jam[0].scenario_id].itertuples()], "irc")
+    okd = all(CP.check_incident_chain(CP.incident_chain(dsim, a_, b_, cfi, "irc")[0], dsim, a_, b_, cfi)[0] for a_, b_ in dl)
+    check("15 More chain of thought", "every deadlock cause chain (with IRC:52 replay) passes its checker", okd and len(dl) > 0,
+          f"{len(dl)} deadlocks checked")
+    s4 = Sim(road, jam[6], s2.p, schedule=[(r.arrival_s, up if r.direction == "UP" else -up, r.vtype)
+                                           for r in V[V.scenario_id == row.scenario_id].itertuples()])
+    fuelmod.attach(s4, start_pct={i: 0.5 for i in range(0, 60, 5)}, low_share=0.3)
+    CP.attach_entry(s4)
+    v4, _, _ = s4.run()
+    et = CP.entry_table(s4, v4)
+    div_ids = set(v4[v4.state == "diverted"].vid)
+    adv = {e["vid"]: e["decision"] for e in s4.entry}
+    ok_div = all(adv.get(i) in ("TAKE THE OTHER ROUTE", "REFUEL FIRST") for i in div_ids) and \
+        all(i in div_ids for i, d_ in adv.items() if d_ == "TAKE THE OTHER ROUTE")
+    check("15 More chain of thought", "'take the other route' advice matches the vehicles really diverted", ok_div and len(adv) == len(v4),
+          f"{len(adv)} vehicles advised; {sum(d_ == 'TAKE THE OTHER ROUTE' for d_ in adv.values())} told to divert, {len(div_ids)} diverted")
+    fu = {n["vid"] for n in s4.fuel_notices if n["kind"] == "fuel_entry"}
+    check("15 More chain of thought", "'refuel first' advice exactly for the vehicles short of fuel",
+          {i for i, d_ in adv.items() if d_ == "REFUEL FIRST"} == fu, f"{len(fu)} vehicles")
+    WM, WR = pd.read_csv(DATA / "pseudo_v2v_witness.csv"), pd.read_csv(DATA / "pseudo_v2v_witness_readings.csv")
+    rd = {m: g.to_dict("records") for m, g in WR.groupby("msg_id")}
+    for r_ in rd.values():
+        for x in r_:
+            x["measured_m"] = None if pd.isna(x["measured_m"]) else x["measured_m"]
+    res_ = {}
+    for snap, g in WM.groupby("snapshot"):
+        ms = [dict(id=m.msg_id, claim_pos=m.claim_pos, readings=rd.get(m.msg_id, [])) for m in g.itertuples()]
+        syb = {i for ids, _, _ in CP.sybil_groups(ms) for i in ids}
+        for m in ms:
+            ok_, why_, _ = CP.corroborate(m["claim_pos"], m["readings"])
+            res_[m["id"]] = (ok_, m["id"] in syb, why_)
+    WM["corrob_ok"] = WM.msg_id.map(lambda i: res_[i][0])
+    WM["sybil_flag"] = WM.msg_id.map(lambda i: res_[i][1])
+    WM["accepted"] = WM.corrob_ok & ~WM.sybil_flag
+    hon = WM[WM.attack == "none"]
+    check("15 More chain of thought", "witness check: at least 97% of honest vehicles accepted", (~hon.accepted).mean() <= 0.03,
+          f"{int((~hon.accepted).sum())} of {len(hon)} honest messages rejected (limit of 1-D ranging: a vehicle within ~25 m "
+          "of an attacker's transmitter cannot be told apart from it)", "TREND")
+    det = WM[WM.attack != "none"].groupby("attack").accepted.apply(lambda x: (~x).mean())
+    check("15 More chain of thought", "witness check catches at least 95% of ghosts and Sybil identities", bool((det >= 0.95).all()),
+          ", ".join(f"{k} {v * 100:.1f}%" for k, v in det.items()) + " caught (a witness midway between the claim and the real "
+          "transmitter measures the same distance either way)", "TREND")
+    rej = [(m.claim_pos, rd.get(m.msg_id, [])) for m in WM[~WM.corrob_ok].itertuples()]
+    check("15 More chain of thought", "every witness rejection is backed by the readings", all(
+        (not any(r["heard"] for r in rr if abs(r["pos"] - c) <= CP.WIT_RANGE_M)) or
+        sum(abs(r["measured_m"] - abs(r["pos"] - c)) <= CP.RANGE_TOL_M for r in rr if r["heard"] and abs(r["pos"] - c) <= CP.WIT_RANGE_M)
+        < max(1, -(-sum(r["heard"] for r in rr if abs(r["pos"] - c) <= CP.WIT_RANGE_M) // 2)) for c, rr in rej),
+        f"{len(rej)} rejections re-checked from the raw readings")
+    syb_only = WM[(WM.attack == "sybil") & WM.corrob_ok]
+    check("15 More chain of thought", "Sybil grouping catches identities that cross-checking alone would pass",
+          len(syb_only) > 0 and syb_only.sybil_flag.mean() >= 0.9,
+          f"{len(syb_only)} Sybil identities passed cross-checking (they claimed their real position); "
+          f"grouping flagged {int(syb_only.sybil_flag.sum())} of them", "TREND")
+    WM.to_csv(OUT / "v2v_witness_results.csv", index=False)
+    wn = [CP.check_why_not(CP.why_not(r_), r_) for r_ in G.to_dict("records") if decide(r_)]
+    check("15 More chain of thought", "'why not the other options' explanations pass the checker", all(o for o, _ in wn),
+          f"{sum(o for o, _ in wn)}/{len(wn)} situations")
 
     Cdf = pd.DataFrame(CHECKS)
     Cdf.to_csv(OUT / "checks.csv", index=False)

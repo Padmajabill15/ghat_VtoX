@@ -4,8 +4,8 @@ PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_da
 It tests that the code behaves as designed. It says nothing about real traffic.
 Planted-bug test: run scripts/mutation_test_pseudo.py (results in mutation_test.md).
 
-**HARD checks (must hold): 39/39 passed.**  
-**TREND checks (expected on average): 11/11 seen.**
+**HARD checks (must hold): 46/46 passed.**  
+**TREND checks (expected on average): 14/14 seen.**
 
 Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way situations, 5 weather readings, 800 messages in 80 message sequences; road 3.62 km with 10 built-in hairpins.
 
@@ -61,3 +61,13 @@ Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way 
 | 48 | 14 Fuel | refuel warning exactly for vehicles that cannot finish the ghat | HARD | PASS | 4 of 44 vehicles short of fuel, all warned, none wrongly |
 | 49 | 14 Fuel | fuel balance: start = used + left for every vehicle | HARD | PASS | 44 vehicles |
 | 50 | 14 Fuel | climbing uses more fuel than descending (same type, same road) | HARD | PASS | car climb 0.35 L vs descent 0.16 L |
+| 51 | 15 More chain of thought | every crash / close-call cause chain passes its checker | HARD | PASS | 4 incidents in no-warning runs, each with a V2X replay |
+| 52 | 15 More chain of thought | the replay is the real simulation (same outcome as the V2X run) | HARD | PASS | 4 replays match the scenario's own V2V + roadside-unit run |
+| 53 | 15 More chain of thought | every deadlock cause chain (with IRC:52 replay) passes its checker | HARD | PASS | 8 deadlocks checked |
+| 54 | 15 More chain of thought | 'take the other route' advice matches the vehicles really diverted | HARD | PASS | 44 vehicles advised; 19 told to divert, 21 diverted |
+| 55 | 15 More chain of thought | 'refuel first' advice exactly for the vehicles short of fuel | HARD | PASS | 4 vehicles |
+| 56 | 15 More chain of thought | witness check: at least 97% of honest vehicles accepted | TREND | PASS | 21 of 1000 honest messages rejected (limit of 1-D ranging: a vehicle within ~25 m of an attacker's transmitter cannot be told apart from it) |
+| 57 | 15 More chain of thought | witness check catches at least 95% of ghosts and Sybil identities | TREND | PASS | ghost 97.5%, sybil 95.8% caught (a witness midway between the claim and the real transmitter measures the same distance either way) |
+| 58 | 15 More chain of thought | every witness rejection is backed by the readings | HARD | PASS | 107 rejections re-checked from the raw readings |
+| 59 | 15 More chain of thought | Sybil grouping catches identities that cross-checking alone would pass | TREND | PASS | 52 Sybil identities passed cross-checking (they claimed their real position); grouping flagged 47 of them |
+| 60 | 15 More chain of thought | 'why not the other options' explanations pass the checker | HARD | PASS | 396/396 situations |

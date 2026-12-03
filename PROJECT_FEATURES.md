@@ -147,3 +147,22 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
   places), results section "Fuel and nearby places" (notices, per-vehicle table, litres climbing/descending/idling chart,
   places list), cartoon view: fuel/place markers and bubbles.
 - Tests: tests/test_fuel.py (6). verify_pseudo.py section 14 (4 checks): 39/39 HARD pass, 11/11 TREND seen.
+
+## 18. More chain of thought, checked (3 Dec 2026, optional add-on: ghat/cot_plus.py)
+1. Why did it happen? incident_chain(): cause chain for every collision / close call / deadlock from the records
+   (sight, first-known gap, stopping distance, who gave way, deadlock timers) + COUNTERFACTUAL REPLAY: same vehicles and
+   seed re-simulated with V2V + roadside units (crashes) or IRC:52 passing places (deadlocks). check_incident_chain()
+   verifies every number and comparison. It caught a wrong claim in an early version ("gap too short" when it was not):
+   the chain now says when it cannot name one cause.
+2. Should I enter now? attach_entry(): advice for every arriving vehicle (fuel -> REFUEL FIRST, jam over the limit ->
+   TAKE THE OTHER ROUTE, stand-off -> WAIT, known oncoming within 200 m -> WAIT ~x s, rain/fog -> ENTER SLOWLY, else
+   ENTER) with steps; entry_table() adds what really happened. Advisory only.
+3. Witnesses: corroborate() checks a V2V message against roadside units and nearby vehicles (heard? distance matches the
+   claim?); sybil_groups() flags several identities sent from one transmitter.
+4. Why not? why_not(): why every other give-way option lost or was impossible; check_why_not().
+- App: "Why did it happen?" (with Replay button), "Should I enter the ghat now?", "Why not the other options?",
+  "Cross-check it with witnesses".
+- Pseudo data: pseudo_v2v_witness.csv (1,160 messages: honest, ghost, Sybil) + readings.
+  verify_pseudo.py section 15 (10 checks): 46/46 HARD pass, 14/14 TREND seen. Witness results: 21/1000 honest rejected
+  (vehicle within ~25 m of an attacker), ghosts 97.5% and Sybil identities 95.8% caught; grouping flagged 47 of 52 Sybil
+  identities that cross-checking alone passed. tests/test_cot_plus.py (6); full suite 111 tests pass.
