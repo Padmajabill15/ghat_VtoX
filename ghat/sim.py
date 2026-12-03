@@ -81,6 +81,14 @@ class SimParams:
     priority_file: str | None = None   # default: <project>/priority.yaml
     vis_cap_m: float | None = None     # fog: sight never longer than this (weather option)
     who_yields: str = "default"        # "default" (simulator / priority.yaml) or "rule2" (ghat.explain.decide)
+    surface: tuple = ()                # ((s_start_m, s_end_m, kind), ...) gravel/mud/...: lower grip + speed cap (ghat/conditions.py)
+    safe_speed: bool = False           # drive to the conditions: every driver stays slow enough to stop within sight
+    lookahead: bool = False            # stop a deadlock before it happens: wait at a pull-out before a one-lane stretch
+    entry_turns: bool = False          # stop deadlocks at the entrances: enter only when no oncoming vehicle is on the road
+    turn_s: float = 120.0              # entry_turns: the other end gets its turn once its first vehicle waited this long
+    lookahead_net: bool = True         # look-ahead: roadside units share what they see (networked RSUs), ASSUMED
+    route_aware: bool = False          # divert at the entrance when the other route is expected to be faster
+    alt_route_s: float | None = None   # other route's trip time (s); None -> this road's car free time + detour_s
     mix: dict = field(default_factory=lambda: {k: v["p"] for k, v in VTYPES.items()})
 
 
@@ -101,6 +109,7 @@ class Vehicle:
     t_enter: float = math.nan
     t_exit: float = math.nan
     t_divert: float = math.nan
+    detour_extra: float = math.nan   # route-aware diversion: extra trip time of the chosen other route (s)
     last_move: float = 0.0
     aware: dict = field(default_factory=dict)   # oncoming vid -> time first known
 
@@ -117,6 +126,11 @@ class Sim:
         z = road.df["z_m"].to_numpy() if "z_m" in road.df else np.zeros(2)
         self.up_dir = 1 if z[-1] >= z[0] else -1
         self.b_max = self.p.friction * G
+        from ghat.conditions import cap_array, grip_array     # surface + weather (no surface -> constant grip)
+        self.mu = grip_array(road.s, self.p.surface, self.p.friction)
+        self.b_arr = self.mu * G
+        self.cap = cap_array(road.s, self.p.surface)
+        self.lookahead_log, self.route_log, self._cumt = [], [], {}
         self.po = [dict(id=int(r.id), a=float(r.s_start_m), b=float(r.s_end_m), length=float(r.length_m),
                         occ=None, end=False, left_of=self._left_of(r)) for r in pullouts.itertuples()]
         self.po += [dict(id=-1, a=-50.0, b=0.0, length=50.0, occ=None, end=True),
@@ -154,10 +168,14 @@ class Sim:
         vmax = min(vt["vmax_kmh"], p.speed_kmh) / 3.6
         v_curve = np.sqrt(p.lateral_acc / np.maximum(r.curvature, 1e-9))
         v_grade = vmax * np.clip(1 - vt["grade_k"] * np.maximum(d * r.gradient, 0), 0.3, 1)
-        prof = np.minimum(np.minimum(v_curve, v_grade), vmax)
+        prof = np.minimum(np.minimum(np.minimum(v_curve, v_grade), vmax), self.cap)
+        vis, b, tr = (r.vis_fwd if d == 1 else r.vis_bwd), self.b_arr, p.reaction_s
+        if p.vis_cap_m is not None and (cautious or p.safe_speed):
+            vis = np.minimum(vis, p.vis_cap_m)
         if cautious:
-            vis, b, tr = (r.vis_fwd if d == 1 else r.vis_bwd), self.b_max, p.reaction_s
             prof = np.minimum(prof, b * (-tr + np.sqrt(tr ** 2 + 2 * p.cautious_share * vis / b)))
+        if p.safe_speed:                                  # drive to the conditions: stop within sight
+            prof = np.minimum(prof, b * (-tr + np.sqrt(tr ** 2 + 2 * vis / b)))
         n, step = len(prof), 2 * p.comfort_decel * 5.0
         for i in (range(n - 2, -1, -1) if d == 1 else range(1, n)):
             prof[i] = min(prof[i], math.sqrt(prof[i + d] ** 2 + step))
@@ -278,8 +296,9 @@ class Sim:
         k = self.key(a, b)
         if k in self.meetings:
             return self.meetings[k]
-        sd = lambda x: x.v * self.p.reaction_s + x.v ** 2 / (2 * self.b_max)
         g, mid = self.gap(a, b), (a.pos + b.pos) / 2
+        bm = float(self.b_arr[self.road.idx(mid)])
+        sd = lambda x: x.v * self.p.reaction_s + x.v ** 2 / (2 * bm)
         sq = self.p.two_wheeler_squeeze and "two_wheeler" in (a.vtype, b.vtype)
         rec = dict(t=self.t, s_m=mid, blind=bool(self.road.blind[self.road.idx(mid)]), gap_m=g,
                    stop_sum_m=sd(a) + sd(b), near_miss=bool(g < sd(a) + sd(b)), collision=False,
@@ -413,6 +432,50 @@ class Sim:
                     out[d] = (jam, x.pos)
         return out
 
+    def wait_estimate(self, d):
+        """Expected wait (s) at the entrance for direction d, from what the roadside units see. An ESTIMATE:
+        fair turns -> until the last oncoming vehicle has left the road; stand-off -> until the deadlock is cleared
+        (time left to the deadlock limit + creeping past the jam); else 0. Returns (seconds, reason)."""
+        opp = [w for w in self.vehicles if w.dir != d and w.state in ("drive", "to_pullout", "in_pullout")
+               and w.vtype != "two_wheeler"]
+        if self.p.entry_turns and opp:
+            far = max(opp, key=lambda w: self.eta(w, self.L if w.dir == 1 else 0.0))
+            return self.eta(far, self.L if far.dir == 1 else 0.0), ("turns", far.vid)
+        jl = self.jam_lengths().get(d) if self._standoff else None
+        if jl:
+            k = next((k for k, (a, b) in self._standoff.items() if d in (a.dir, b.dir)), None)
+            a, b = self._standoff[k]
+            stuck = self.t - max(a.last_move, b.last_move)
+            return max(0.0, self.p.deadlock_s - stuck) + jl[0] / self.p.creep_mps, ("standoff", round(jl[1]))
+        return 0.0, ("clear", None)
+
+    def alt_time(self, vtype, d):
+        """Other route's trip time for this vehicle type (s): alt_route_s for a car, scaled like this road's free times."""
+        car = self.free_s[("car", d)]
+        alt = self.p.alt_route_s if self.p.alt_route_s is not None else car + self.p.detour_s
+        return alt * self.free_s[(vtype, d)] / car
+
+    def _route(self):
+        """Route-aware diversion: a waiting vehicle takes the other route when it is expected to be faster."""
+        for d in (1, -1):
+            if not self.queues[d]:
+                continue
+            base, why = self.wait_estimate(d)
+            keep = []
+            for k, v in enumerate(self.queues[d]):
+                wait = base + 10.0 * k if base > 0 else 0.0      # +10 s per vehicle ahead in the queue, ASSUMED
+                ghat = self.free_s[(v.vtype, d)] + wait
+                other = self.alt_time(v.vtype, d)
+                if wait > 0 and other < ghat:
+                    v.state, v.t_divert = "diverted", self.t
+                    v.detour_extra = other - self.free_s[(v.vtype, d)]
+                    self.route_log.append(dict(t=self.t, vid=v.vid, vtype=v.vtype, dir=d, wait_s=wait, base_s=base,
+                                               ahead=k, free_s=self.free_s[(v.vtype, d)], ghat_s=ghat, other_s=other,
+                                               why=why[0], about=why[1]))
+                else:
+                    keep.append(v)
+            self.queues[d] = keep
+
     def _divert(self):
         """Jam limit: a vehicle at the entrance that would join the jam more than jam_limit_m behind the
         stand-off is told to take the diversion and does not enter."""
@@ -482,7 +545,7 @@ class Sim:
                 cons.append(((self.target_pos(v, v.target) - v.pos) * v.dir, 0.0))
             for d, ve in cons:
                 v_lim = min(v_lim, math.sqrt(ve ** 2 + 2 * p.comfort_decel * max(d, 0.0)) if d > 0.05 else 0.0)
-            a = min(max((v_lim - v.v) / dt, -self.b_max), v.a_max)
+            a = min(max((v_lim - v.v) / dt, -float(self.b_arr[self.road.idx(v.pos)])), v.a_max)
             v_new = max(v.v + a * dt, 0.0)
             v.pos += v.dir * (v.v + v_new) / 2 * dt
             v.v = v_new
@@ -551,6 +614,21 @@ class Sim:
             if self.priority and self.v2v and self.priority.on("hold_at_entry") and any(
                     w.dir != d and self.knows(v, w, self.gap(v, w)) for w in lane if self.gap(v, w) >= 0):
                 continue
+            if self.p.entry_turns and v.vtype != "two_wheeler":   # stop deadlocks at the entrance: fair one-way turns
+                opp_on = [w for w in self.vehicles if w.dir != d and w.vtype != "two_wheeler"
+                          and w.state in ("drive", "to_pullout", "in_pullout")]
+                other = [w for w in self.queues[-d] if w.vtype != "two_wheeler"]
+                turn = other[0] if other and self.t - other[0].t_arrive > self.p.turn_s and other[0].t_arrive < v.t_arrive else None
+                if opp_on or turn is not None:
+                    if (v.vid, "entry") not in self._held:
+                        self._held.add((v.vid, "entry"))
+                        near = min(opp_on, key=lambda w: (w.pos - v.pos) * d) if opp_on else None
+                        self.lookahead_log.append(dict(
+                            t=self.t, vid=v.vid, kind="entry", v_type=v.vtype, n_on=len(opp_on),
+                            wid=(near or turn).vid, w_type=(near or turn).vtype,
+                            w_km=None if near is None else round(near.pos / 1000, 2),
+                            turn_wait=None if turn is None else round(self.t - turn.t_arrive)))
+                    continue
             if self.v2v and self.p.min_warn_m > 0:
                 near = [w for w in lane if w.dir != d and 0 <= self.gap(v, w) <= self.p.min_warn_m]
                 if near:                                       # warned before entering: wait until it has passed
@@ -589,6 +667,8 @@ class Sim:
         """First half of a step: arrivals, entries, awareness. Returns the context _act needs."""
         self._arrivals()
         self._divert()
+        if self.p.route_aware:
+            self._route()
         self._entries()
         lane = self.lane()
         lead = {v.vid: self.leader(v, lane) for v in lane}
@@ -620,6 +700,8 @@ class Sim:
         """Second half of a step: yield decisions (from pair `start` on), motion, contacts, clock.
         Split from _sense so a meeting can be snapshotted just before its decision (ghat/dataset.py)."""
         lane, lead, opp, passing = ctx["lane"], ctx["lead"], ctx["opp"], ctx["passing"]
+        if self.p.lookahead and start == 0:
+            self._lookahead(lane)
         for i in range(start, len(ctx["pairs"])):
             self._before_decide(ctx, i)
             v, o = ctx["pairs"][i]
@@ -634,6 +716,66 @@ class Sim:
                            if v.state in ("drive", "to_pullout", "in_pullout")]
         self.t += self.p.dt
 
+    # ---------- look-ahead: stop a deadlock before it happens ----------
+    def eta(self, v, x):
+        """Free-driving time (s) for v from its position to x, at its speed profile."""
+        k = (v.vtype, v.dir)
+        if k not in self._cumt:
+            self._cumt[k] = np.concatenate([[0.0], np.cumsum(5.0 / np.maximum(self.prof[k], 0.5))])
+        c = self._cumt[k]
+        i, j = int(self.road.idx(v.pos)), int(self.road.idx(min(max(x, 0.0), self.L)))
+        return float(abs(c[j] - c[i]))
+
+    def _covered(self, x):
+        return bool(np.any(np.abs(self.rsu - x) <= self.p.rsu_range_m))
+
+    def _lookahead(self, lane):
+        """Block-section check (like railway signalling). Before v passes its next free pull-out, look at the one-lane
+        stretch after it (up to the following usable pull-out). If a known oncoming vehicle is already in that stretch,
+        or will reach its far end before v gets through, one of them must wait: v waits in the pull-out now
+        (unless v is an ambulance or reaches the stretch first). Logged for the checked explanation (ghat/prevent.py)."""
+        p = self.p
+        for v in lane:
+            if v.state != "drive" or v.vtype == "two_wheeler":
+                continue
+            stop_need = v.v ** 2 / (2 * p.comfort_decel) + 1.0
+            pos_ahead = sorted(((self.target_pos(v, po) - v.pos) * v.dir, po["id"], po) for po in self.po
+                               if not po["end"] and (self.target_pos(v, po) - v.pos) * v.dir > 0)
+            first = next(((d, po) for d, _, po in pos_ahead if d >= stop_need and self.usable(v, po)), None)
+            if first is None or first[0] > 150.0 + stop_need:
+                continue
+            d0, po = first
+            x_in = self.target_pos(v, po)
+            if any(w.dir != v.dir and (w.pos - v.pos) * v.dir > -(v.length + w.length)
+                   and (w.pos - x_in) * v.dir <= w.length + p.margin_m for w in lane):
+                continue                                       # an oncoming vehicle is already between v and the pull-out
+            nxt = next((po2 for d, _, po2 in pos_ahead if d > d0 + 1.0 and self.usable(v, po2)), None)
+            x_end = self.target_pos(v, nxt) if nxt is not None else (self.L if v.dir == 1 else 0.0)
+            net = p.lookahead_net and len(self.rsu) and self._covered(v.pos)
+            for w in lane:
+                if w.dir == v.dir or w.state != "drive" or w.vtype == "two_wheeler" or (w.pos - x_in) * v.dir <= 0:
+                    continue
+                if w.vid not in v.aware and not (net and self._covered(w.pos)):
+                    continue
+                inside = (w.pos - x_end) * v.dir < 0
+                eta_v_end, eta_w_end = self.eta(v, x_end), self.eta(w, x_end)
+                if not inside and eta_w_end >= eta_v_end:
+                    continue                                   # v is through before w arrives
+                eta_v_in = self.eta(v, x_in)
+                if not inside:
+                    if v.vtype == "ambulance" and w.vtype != "ambulance":
+                        continue                               # the ambulance goes first: w waits on its side
+                    if eta_v_in < eta_w_end and not (w.vtype == "ambulance" and v.vtype != "ambulance"):
+                        continue                               # v reaches the stretch first: w waits on its side
+                v.state, v.target, v.reverse = "to_pullout", po, False
+                po["occ"] = v.vid
+                self.lookahead_log.append(dict(
+                    t=self.t, vid=v.vid, kind="pullout", wid=w.vid, po_id=po["id"], x_in=x_in, x_end=x_end, v_pos=v.pos, w_pos=w.pos,
+                    end_id=None if nxt is None else nxt["id"], inside=bool(inside), eta_v_in=eta_v_in,
+                    eta_v_end=eta_v_end, eta_w_end=eta_w_end, v_type=v.vtype, w_type=w.vtype,
+                    how="sight" if self.gap(v, w) <= self.vis(v) else "radio" if w.vid in v.aware else "roadside network"))
+                break
+
     def _before_decide(self, ctx, i):
         """Hook: called before each pair's yield decision. No-op here."""
 
@@ -647,7 +789,8 @@ class Sim:
         rows = [dict(vid=v.vid, vtype=v.vtype, dir=v.dir, uphill=v.dir == self.up_dir, t_arrive=v.t_arrive,
                      t_enter=v.t_enter, t_exit=v.t_exit, t_divert=v.t_divert, state=v.state,
                      wait_s=(v.t_exit - v.t_arrive) - self.free_s[(v.vtype, v.dir)] if v.state == "done"
-                     else (v.t_divert - v.t_arrive) + self.p.detour_s if v.state == "diverted" else math.nan)
+                     else (v.t_divert - v.t_arrive) + (self.p.detour_s if math.isnan(v.detour_extra) else v.detour_extra)
+                     if v.state == "diverted" else math.nan)
                 for v in self.vehicles]
         veh = pd.DataFrame(rows)
         meet = pd.DataFrame([dict(a=k[0], b=k[1], **r) for k, r in self.meetings.items()])
@@ -667,6 +810,7 @@ def summarize(veh, meet, mode):
         collisions=int(meet.collision.sum()) if m else 0,
         deadlocks=int(meet.deadlock.sum()) if m else 0,
         diverted=int(len(div)),
+        still_waiting=int((veh.state == "queue").sum()) if len(veh) else 0,   # had not entered when time ran out
         mean_wait_s=round(float(waits.mean()), 1) if len(waits) else math.nan,   # diverted: entrance wait + detour_s
         blind_meeting_share=round(float(meet.blind.mean()), 3) if m else math.nan,
     )

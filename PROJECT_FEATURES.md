@@ -166,3 +166,26 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
   verify_pseudo.py section 15 (10 checks): 46/46 HARD pass, 14/14 TREND seen. Witness results: 21/1000 honest rejected
   (vehicle within ~25 m of an attacker), ghosts 97.5% and Sybil identities 95.8% caught; grouping flagged 47 of 52 Sybil
   identities that cross-checking alone passed. tests/test_cot_plus.py (6); full suite 111 tests pass.
+
+## 19. Weather speed, road surface, deadlock prevention, routing, voice (3 Dec 2026, optional add-on, all off by default)
+- ghat/conditions.py: road surface per stretch (asphalt, concrete, paved, potholes, compacted, gravel, unpaved, dirt, mud;
+  grip + speed cap ASSUMED). Grip = surface grip x weather (friction / 0.38). The simulator now brakes with the grip of the
+  segment it is on; no surface = exactly the old constant grip. speed_chain()/check_speed_chain(): checked safe-speed
+  reasoning per blind or rough stretch (stopping distance vs sight). SimParams.safe_speed: every driver stops within sight.
+  scripts/fetch_surface.py + sidebar button: OpenStreetMap 'surface'/'smoothness' tags -> <road dir>/surface.csv (internet).
+  Fix: cautious drivers' speed profile now also respects fog (vis_cap_m).
+- Deadlock prevention (ghat/sim.py): SimParams.lookahead = wait in a pull-out before a one-lane stretch with a known
+  oncoming vehicle (roadside units share what they see, lookahead_net, ASSUMED); SimParams.entry_turns = enter only when no
+  oncoming vehicle is on the road, the other end gets its turn after its first vehicle waited turn_s (120 s).
+  Pull-out look-ahead alone barely helps with convoys (a pull-out holds one vehicle); the entrance turns are what stop them.
+- Routing: SimParams.route_aware: a waiting vehicle takes the other route when its expected time (driving + estimated wait)
+  is longer than the other route's (alt_route_s, from the routes table in the sidebar, ASSUMED unless typed).
+- ghat/prevent.py: hold_chain / route_chain + checkers (numbers from the log, comparisons true); compare_routes().
+- ghat/voice.py: short spoken lines (browser speech, en-IN), each checked to use only numbers from its alert; voice
+  player in the app; '🔊 voice' checkbox in the cartoon view speaks warnings while it plays.
+- 'Should I enter?' advice now knows route diversions and entry turns (check_entry still passes).
+- Agumbe long-jam preset, 1 h, V2V + RSU: deadlocks 180 -> 0, vehicles finished 2 -> 21, diverted 14 -> 22, mean wait
+  (incl. vehicles still waiting) 1001 -> 799 s with turns + look-ahead + routing.
+- Tests: tests/test_conditions_prevent.py (7); full suite 118 pass. verify_pseudo.py section 16 (8 checks):
+  54/54 HARD, 15/15 TREND (38 v2v_rsu scenarios: deadlocks 363 -> 0, collisions 0 -> 0; 376 speed chains, 73 hold
+  decisions, 22 route diversions, 97 voice lines all pass their checkers).

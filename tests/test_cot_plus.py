@@ -52,6 +52,10 @@ class TestIncidentChain(unittest.TestCase):
         div = set(v[v.state == "diverted"].vid)
         told = {e["vid"] for e in s.entry if e["decision"] == "TAKE THE OTHER ROUTE"}
         self.assertEqual(told, div)
+        ok, probs = C.check_entry(s, v)
+        self.assertTrue(ok, probs)
+        s.entry[0]["steps"].insert(0, "joining now puts this vehicle 2.50 km behind it, within the 2.00 km limit.")
+        self.assertFalse(C.check_entry(s, v)[0])                               # a wrong comparison is caught
 
 
 class TestWitness(unittest.TestCase):

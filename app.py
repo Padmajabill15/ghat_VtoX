@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from ghat import anim as cartoon  # noqa: E402  (cartoon view, optional)
 from ghat import fuel as fuelmod, pois as poimod  # noqa: E402  (fuel + nearby places, optional)
 from ghat import cot_plus as cotp  # noqa: E402  (more chain of thought, optional)
+from ghat import conditions as condmod, prevent as prevmod, voice as voicemod  # noqa: E402  (surface/safe speed, prevention, voice; optional)
 from ghat.pullouts import irc_pullouts  # noqa: E402
 from ghat.sim import MODES, VTYPES, Sim, SimParams  # noqa: E402
 from ghat.alerts import _name as veh_name, alerts as make_alerts, driver_warnings, stats as make_stats  # noqa: E402
@@ -381,6 +382,56 @@ with st.sidebar:
         detour_min = st.slider("The other route takes this much longer (min)", 0, 60, 15, step=5, key="detour_min",
                                help="ASSUMED. Added to a diverted vehicle's wait, so a diversion is not free.")
     wx = dict(wx, jam_limit_m=jam_km * 1000.0, detour_s=detour_min * 60.0)
+    # >>> road surface, safer driving, deadlock prevention, routing, voice (optional add-on; remove with ghat/conditions.py,
+    #     ghat/prevent.py, ghat/voice.py). All options default to off, so the results are unchanged unless ticked.
+    with st.expander("Road surface, weather speed, deadlock prevention, routing, voice"):
+        sfile = Path(roads[name]) / "surface.csv"
+        s_default = ", ".join(f"{k} {a:.0f}-{b:.0f}" for a, b, k in condmod.load_surface(roads[name]))
+        s_txt = st.text_input("Rough road stretches (metres along the road)", value=s_default, key=f"surf_{name}",
+                              help="For example: gravel 2000-2600, potholes 4100-4300. Kinds: " + ", ".join(condmod.SURFACE)
+                                   + ". Grip and speed limits per kind are ASSUMED.")
+        try:
+            surface = condmod.parse_stretches(s_txt)
+        except ValueError as e_:
+            st.error(str(e_))
+            surface = ()
+        st.caption(("From OpenStreetMap (surface.csv)." if sfile.exists() else "No surface.csv for this road: "
+                    "everything not listed is asphalt (assumed).") + " Rain and fog lower the grip further.")
+        if st.button("Fetch surface from OpenStreetMap (needs internet)", key="surf_go"):
+            try:
+                with st.spinner("Asking OpenStreetMap..."):
+                    sdf = condmod.fetch_surface(road.df)
+                sdf.to_csv(sfile, index=False)
+                st.success(f"{len(sdf)} non-asphalt stretches saved. Reloading.")
+                st.session_state.pop(f"surf_{name}", None)
+                st.rerun()
+            except Exception as e_:
+                st.warning(f"Could not fetch ({str(e_)[:120]}). Type the stretches instead.")
+        safe_on = st.checkbox("Drive to the conditions (always able to stop within sight)", key="safe_on",
+                              help="Every driver slows to the speed at which the stopping distance (weather + surface) "
+                                   "fits in the distance they can see.")
+        look_on = st.checkbox("Look-ahead at pull-outs (wait before a one-lane stretch with oncoming traffic)",
+                              key="look_on")
+        turns_on = st.checkbox("Fair one-way turns at the entrances (enter only when no oncoming vehicle is on the road)",
+                               key="turns_on", help="Stops deadlocks at the entrance, where a queue has room. The other end "
+                                                    "gets its turn after its first vehicle has waited 2 minutes.")
+        route_on = st.checkbox("Route-aware diversion (take the other route when it is expected to be faster)",
+                               key="route_on")
+        car_free = float(np.sum(5.0 / np.maximum(Sim(road, po, SimParams())._profile("car", up_direction(road)), 0.5)))
+        alt_default = pd.DataFrame([dict(name="Other route (assumed)", length_km=round((car_free + detour_min * 60) / 3600 * 40, 1),
+                                         speed_kmh=40.0)])
+        routes_df = st.data_editor(alt_default, num_rows="dynamic", key=f"routes_{name}", hide_index=True,
+                                   column_config={"length_km": st.column_config.NumberColumn(min_value=0.5, step=0.5),
+                                                  "speed_kmh": st.column_config.NumberColumn(min_value=5, step=5)})
+        routes = [r for r in routes_df.dropna().to_dict("records") if r["length_km"] and r["speed_kmh"]]
+        alt_s = min((r["length_km"] / r["speed_kmh"] * 3600 for r in routes), default=None)
+        st.caption(f"This ghat takes a car about {car_free / 60:.0f} min with no waiting. Other routes are ASSUMED unless "
+                   "you type real lengths and average speeds.")
+        voice_on = st.checkbox("🔊 Voice alerts (browser voice, offline in Chrome / Edge)", key="voice_on")
+        voice_lang = st.selectbox("Voice", ["en-IN", "en-GB", "en-US"], key="voice_lang") if voice_on else "en-IN"
+    wx = dict(wx, surface=surface, safe_speed=safe_on, lookahead=look_on, entry_turns=turns_on, route_aware=route_on,
+              alt_route_s=alt_s)
+    # <<< road surface ...
     with st.expander("Fuel and nearby places"):
         low_km = st.slider("Warn when the fuel left is enough for less than (km)", 5, 50, 20, step=5, key="low_km")
         st.caption("Fuel economy, tank size and idling use are assumed per vehicle type; climbing uses more, "
@@ -724,9 +775,76 @@ if res and res["road"] == name:
                 st.write(f"{i_}. {t_}")
             st.caption("Advice only: it weighs fuel, the jam and the diversion limit, a stand-off, oncoming traffic and the "
                        "weather. 'What happened' shows what the simulated driver actually did.")
+            okE_, prE_ = cotp.check_entry(sim, veh)
+            (st.success if okE_ else st.error)("checked: every comparison is true and 'take the other route' matches the "
+                                               "vehicles the simulator diverted" if okE_ else "check failed: " + "; ".join(prE_[:3]))
     except Exception as e_:  # never let this add-on break the page
         st.caption(f"Extra reasoning not available for this run ({str(e_)[:150]}).")
     # <<< more chain of thought
+
+    # >>> conditions, prevention, routing, voice (optional add-on)
+    try:
+        bl_f = Path(roads[name]) / "blindspots.csv"
+        blind_df = pd.read_csv(bl_f) if bl_f.exists() else None
+        ct_ = condmod.conditions_table(sim, blind_df, max_n=10)
+        if len(ct_):
+            st.markdown("#### Conditions ahead: safe speed for the weather and the road surface")
+            st.caption("Stopping distance = reaction + braking on this grip. If it is longer than the distance the driver can "
+                       "see, the safe speed is lower. Grip per surface is ASSUMED; blind stretches and rough stretches shown.")
+            st.dataframe(ct_.drop(columns=["steps"]), width="stretch", hide_index=True)
+            i_ = st.selectbox("See the reasoning for", list(range(len(ct_))), key="cond_pick",
+                              format_func=lambda i: f"km {ct_.km[i]} {ct_.direction[i]}: {ct_.safe_kmh[i]} km/h")
+            for k_, t_ in enumerate(ct_.steps[i_], 1):
+                st.write(f"{k_}. {t_}")
+            (st.success if ct_.checked[i_] else st.error)("checked: every number and comparison is recomputed" if ct_.checked[i_]
+                                                         else "check failed")
+        la_ = getattr(sim, "lookahead_log", [])
+        if sim.p.lookahead or sim.p.entry_turns:
+            st.markdown("#### Trouble stopped before it happened (look-ahead and fair turns)")
+            n_po = sum(e["kind"] == "pullout" for e in la_)
+            st.write(f"{n_po} vehicle(s) waited in a pull-out before a one-lane stretch with oncoming traffic; "
+                     f"{len(la_) - n_po} waited at an entrance for their turn. Deadlocks in this run: {summ['deadlocks']}.")
+            if la_:
+                j_ = st.selectbox("See the reasoning for", list(range(len(la_))), key="la_pick",
+                                  format_func=lambda i: f"{la_[i]['t']:.0f} s: {veh_name(veh, la_[i]['vid'])} "
+                                                        f"({'pull-out' if la_[i]['kind'] == 'pullout' else 'entrance'})")
+                hs_ = prevmod.hold_chain(sim, la_[j_])
+                for k_, t_ in enumerate(hs_, 1):
+                    st.write(f"{k_}. {t_}")
+                okh_, ph_ = prevmod.check_hold_chain(hs_, sim, la_[j_])
+                (st.success if okh_ else st.error)("checked against the simulator's log" if okh_ else "check failed: " + "; ".join(ph_))
+        if sim.p.route_aware:
+            st.markdown("#### Route choice")
+            rl_ = getattr(sim, "route_log", [])
+            st.write(f"{len(rl_)} vehicle(s) took the other route because it was expected to be faster than waiting.")
+            if rl_:
+                r_ = st.selectbox("See the reasoning for", list(range(len(rl_))), key="rt_pick",
+                                  format_func=lambda i: f"{rl_[i]['t']:.0f} s: {veh_name(veh, rl_[i]['vid'])}")
+                rs_ = prevmod.route_chain(sim, rl_[r_])
+                for k_, t_ in enumerate(rs_, 1):
+                    st.write(f"{k_}. {t_}")
+                okr_, pr2_ = prevmod.check_route_chain(rs_, rl_[r_])
+                (st.success if okr_ else st.error)("checked: the sums and the comparison are recomputed" if okr_
+                                                   else "check failed: " + "; ".join(pr2_))
+            w_end, _ = sim.wait_estimate(sim.up_dir)
+            rows_, rst_ = prevmod.compare_routes(sim.free_s[("car", sim.up_dir)], w_end, routes, rain=sim.p.friction < 0.38)
+            st.caption("A car arriving at the bottom at the end of the run: " + " ".join(rst_))
+        if st.session_state.get("voice_on"):
+            st.markdown("#### 🔊 Voice alerts")
+            holds_v = [(e["t"], prevmod.hold_chain(sim, e)[-1]) for e in la_[:6]]
+            routes_v = [(r, " ".join(prevmod.route_chain(sim, r))) for r in getattr(sim, "route_log", [])[:4]]
+            vl_ = voicemod.lines_from(driver_warnings(meet, veh)[:6],
+                                      make_alerts(meet, veh, getattr(sim, "diversions", []), sim.p.jam_limit_m, sim.p.detour_s)[:4],
+                                      ct_ if len(ct_) else None, holds_v, routes_v)
+            components.html(voicemod.html(vl_, st.session_state.get("voice_lang", "en-IN")), height=min(80 + 34 * len(vl_), 460),
+                            scrolling=True)
+            bad_ = sum(not x[3] for x in vl_)
+            st.caption("Each spoken line may use only numbers from its checked alert" +
+                       (f"; {bad_} line(s) failed that check and are not spoken." if bad_ else "; all lines passed.") +
+                       " Tick '🔊 voice' in the cartoon view to hear warnings while it plays.")
+    except Exception as e_:  # never let this add-on break the page
+        st.caption(f"Conditions / prevention view not available for this run ({str(e_)[:150]}).")
+    # <<< conditions, prevention, routing, voice
 
     # ---- statistics, warnings and the action to take
     S = make_stats(meet, veh)

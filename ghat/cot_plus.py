@@ -165,6 +165,20 @@ def attach_entry(sim, hold_m=200.0):
     sim.entry = []
     orig = sim.step
     seen = set()
+    reach_at_entry = {}
+    orig_divert = sim._divert
+
+    def divert():                       # note how far back each waiting vehicle would join the jam (as _divert does)
+        reach_at_entry.clear()
+        if sim.p.jam_limit_m and sim._standoff:
+            for d_, (jam, at) in sim.jam_lengths().items():
+                reach = jam
+                for w in sim.queues[d_]:
+                    reach += w.length + sim.p.jam_spacing_m
+                    if reach <= sim.p.jam_limit_m:
+                        reach_at_entry[w.vid] = (reach, at)
+        orig_divert()
+    sim._divert = divert
 
     def step():
         orig()
@@ -183,16 +197,34 @@ def attach_entry(sim, hold_m=200.0):
                     decision = "REFUEL FIRST"
                     steps.append("That is not enough to finish this ghat with a reserve.")
             dv = next((x for x in sim.diversions if x["vid"] == v.vid), None)
+            if decision == "REFUEL FIRST" and dv is not None:
+                steps.append(f"Also, a stand-off at km {dv['standoff_m'] / 1000:.2f} has a jam that would put this vehicle "
+                             f"{dv['jam_m'] / 1000:.2f} km behind it, more than the {sim.p.jam_limit_m / 1000:.2f} km limit: "
+                             "after refuelling, take the other route.")
             if decision is None and dv is not None:
                 steps.append(f"A stand-off at km {dv['standoff_m'] / 1000:.2f} has a jam that would put this vehicle "
                              f"{dv['jam_m'] / 1000:.2f} km behind it, more than the {sim.p.jam_limit_m / 1000:.2f} km limit.")
                 decision = "TAKE THE OTHER ROUTE"
-            if decision is None:
-                jl = sim.jam_lengths().get(d) if sim._standoff else None
-                if jl:
-                    steps.append(f"The road is blocked by a stand-off at km {jl[1] / 1000:.2f}; the jam behind it is "
-                                 f"{jl[0] / 1000:.2f} km, within the {sim.p.jam_limit_m / 1000:.2f} km limit.")
-                    decision = "WAIT"
+            rt = next((r for r in getattr(sim, "route_log", []) if r["vid"] == v.vid), None)
+            if decision == "REFUEL FIRST" and rt is not None and dv is None:
+                steps.append(f"Also, the other route ({rt['other_s']:.0f} s) is expected to be faster than this ghat "
+                             f"({rt['ghat_s']:.0f} s with waiting): after refuelling, take the other route.")
+            if decision is None and rt is not None:
+                steps.append(f"Expected time through this ghat: {rt['ghat_s']:.0f} s (including {rt['wait_s']:.0f} s of "
+                             f"waiting); the other route: {rt['other_s']:.0f} s, so take the other route.")
+                decision = "TAKE THE OTHER ROUTE"
+            hold = next((e for e in getattr(sim, "lookahead_log", []) if e["vid"] == v.vid and e["kind"] == "entry"
+                         and e["t"] >= sim.t - sim.p.dt - 1e-9), None)
+            if decision is None and hold is not None:
+                steps.append(f"{hold['n_on']} oncoming vehicle(s) are on the one-lane road, so wait for your turn "
+                             "(fair one-way turns)." if hold["n_on"] else
+                             "Vehicles at the other end have waited longer, so it is their turn (fair one-way turns).")
+                decision = "WAIT"
+            if decision is None and v.vid in reach_at_entry:
+                reach, at = reach_at_entry[v.vid]       # the same number the simulator's diversion check used
+                steps.append(f"The road is blocked by a stand-off at km {at / 1000:.2f}; joining now puts this vehicle "
+                             f"{reach / 1000:.2f} km behind it, within the {sim.p.jam_limit_m / 1000:.2f} km limit.")
+                decision = "WAIT"
             if decision is None:
                 onc = [(sim.gap(v, w), w) for w in lane if w.dir != d and sim.gap(v, w) >= 0]
                 if onc:
@@ -218,6 +250,30 @@ def attach_entry(sim, hold_m=200.0):
             sim.entry.append(dict(t=round(sim.t, 1), vid=v.vid, decision=decision, wait_s=wait_s, steps=steps))
     sim.step = step
     return sim
+
+
+def check_entry(sim, veh):
+    """Check every entry advice: each 'x km ... more than / within the y km limit' comparison is true,
+    'take the other route' (as the decision, or after refuelling) exactly for the vehicles the simulator diverted,
+    and the last step names the decision."""
+    probs = []
+    div = {d["vid"] for d in getattr(sim, "diversions", [])}            # jam-limit diversions (known at arrival)
+    arr = {e["vid"]: e["t"] for e in sim.entry}
+    div |= {r["vid"] for r in getattr(sim, "route_log", [])
+            if abs(r["t"] - arr.get(r["vid"], -1e9) + sim.p.dt) < 1e-6}    # route diversions in the arrival step
+    for e in sim.entry:
+        for t in e["steps"]:
+            m = re.search(r"([0-9.]+) km behind it, (more than|within) the ([0-9.]+) km limit", t)
+            if m:
+                x, word, y = float(m.group(1)), m.group(2), float(m.group(3))
+                if (word == "more than") != (x > y):
+                    probs.append(f"vehicle {e['vid']}: says {x} km is {word} {y} km")
+        told = e["decision"] == "TAKE THE OTHER ROUTE" or any("take the other route" in t for t in e["steps"])
+        if told != (e["vid"] in div):
+            probs.append(f"vehicle {e['vid']}: advice {e['decision']} but diverted={e['vid'] in div}")
+        if not e["steps"][-1].endswith(e["decision"] + "."):
+            probs.append(f"vehicle {e['vid']}: last step does not name the decision")
+    return not probs, probs
 
 
 def entry_table(sim, veh):

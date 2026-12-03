@@ -4,8 +4,8 @@ PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_da
 It tests that the code behaves as designed. It says nothing about real traffic.
 Planted-bug test: run scripts/mutation_test_pseudo.py (results in mutation_test.md).
 
-**HARD checks (must hold): 46/46 passed.**  
-**TREND checks (expected on average): 14/14 seen.**
+**HARD checks (must hold): 54/54 passed.**  
+**TREND checks (expected on average): 15/15 seen.**
 
 Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way situations, 5 weather readings, 800 messages in 80 message sequences; road 3.62 km with 10 built-in hairpins.
 
@@ -71,3 +71,12 @@ Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way 
 | 58 | 15 More chain of thought | every witness rejection is backed by the readings | HARD | PASS | 107 rejections re-checked from the raw readings |
 | 59 | 15 More chain of thought | Sybil grouping catches identities that cross-checking alone would pass | TREND | PASS | 52 Sybil identities passed cross-checking (they claimed their real position); grouping flagged 47 of them |
 | 60 | 15 More chain of thought | 'why not the other options' explanations pass the checker | HARD | PASS | 396/396 situations |
+| 61 | 16 Conditions & prevention | with every new option off the results are unchanged | HARD | PASS | same jam scenario |
+| 62 | 16 Conditions & prevention | every safe-speed chain passes its checker (4 weathers x with/without rough road) | HARD | PASS | 376 chains |
+| 63 | 16 Conditions & prevention | worse weather and rough road give lower safe speeds | HARD | PASS | mean safe speed (km/h): 0.38/-/paved 26.5, 0.38/-/rough 23.8, 0.30/-/paved 26.0, 0.30/-/rough 23.4, 0.25/120.0/paved 25.5, 0.25/120.0/rough 23.1, 0.25/40.0/paved 25.5, 0.25/40.0/rough 23.1 |
+| 64 | 16 Conditions & prevention | fair turns + look-ahead: no deadlock in any v2v_rsu scenario | HARD | PASS | 38 scenarios: deadlocks 363 without -> 0 with |
+| 65 | 16 Conditions & prevention | prevention adds no collisions | HARD | PASS | collisions 0 without -> 0 with |
+| 66 | 16 Conditions & prevention | every look-ahead / entry-turn decision passes its checker | HARD | PASS | 73 decisions |
+| 67 | 16 Conditions & prevention | every route diversion is faster and its sums check | HARD | PASS | 22 route diversions |
+| 68 | 16 Conditions & prevention | every spoken voice line uses only numbers from its alert and is short | HARD | PASS | 97 lines |
+| 69 | 16 Conditions & prevention | driving to the conditions does not add collisions in bad weather | TREND | PASS | 2 weather scenarios: collisions 10 -> 3 |

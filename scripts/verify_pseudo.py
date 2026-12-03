@@ -475,6 +475,77 @@ def main():
     check("15 More chain of thought", "'why not the other options' explanations pass the checker", all(o for o, _ in wn),
           f"{sum(o for o, _ in wn)}/{len(wn)} situations")
 
+    # 16 road surface + weather speed, deadlock prevention, routing, voice (add-on; options default off)
+    from dataclasses import replace as _rep
+    from ghat import conditions as CD, prevent as PV, voice as VO
+    sched0 = [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype) for r in V[V.scenario_id == row.scenario_id].itertuples()]
+    a16 = Sim(road, jam[6], s2.p, schedule=list(sched0)).run()[2]
+    b16 = Sim(road, jam[6], _rep(s2.p, surface=(), safe_speed=False, lookahead=False, entry_turns=False, route_aware=False),
+              schedule=list(sched0)).run()[2]
+    check("16 Conditions & prevention", "with every new option off the results are unchanged", a16 == b16, "same jam scenario")
+    L16 = road.length
+    rough = ((0.30 * L16, 0.45 * L16, "gravel"), (0.60 * L16, 0.63 * L16, "mud"), (0.80 * L16, 0.85 * L16, "potholes"))
+    bl16 = pd.read_csv(RD / "blindspots.csv")
+    n_sc, ok_sc, mean_safe = 0, True, {}
+    for fr, cap in [(0.38, None), (0.30, None), (0.25, 120.0), (0.25, 40.0)]:
+        for surf in ((), rough):
+            sm = Sim(road, po, SimParams(friction=fr, vis_cap_m=cap, surface=surf))
+            ct = CD.conditions_table(sm, bl16, max_n=0)
+            n_sc += len(ct)
+            ok_sc &= bool(ct.checked.all())
+            mean_safe[(fr, cap, bool(surf))] = float(ct.safe_kmh.mean())
+    check("16 Conditions & prevention", "every safe-speed chain passes its checker (4 weathers x with/without rough road)",
+          ok_sc and n_sc > 0, f"{n_sc} chains")
+    check("16 Conditions & prevention", "worse weather and rough road give lower safe speeds",
+          mean_safe[(0.25, 40.0, True)] < mean_safe[(0.30, None, True)] < mean_safe[(0.38, None, True)] <= mean_safe[(0.38, None, False)],
+          "mean safe speed (km/h): " + ", ".join(f"{k[0]:.2f}/{k[1] or '-'}/{'rough' if k[2] else 'paved'} {v:.1f}" for k, v in mean_safe.items()))
+    pv_rows, ok_hold, ok_route, n_hold, n_route = [], True, True, 0, 0
+    voice_lines = []
+    for sid in R[(R["mode"] == "v2v_rsu")].scenario_id:
+        row_, *_r, pull_ = runs[sid]
+        sch_ = [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype) for r in V[V.scenario_id == sid].itertuples()] or None
+        base = runs[sid][1].p
+        s_on = Sim(road, pull_, _rep(base, entry_turns=True, lookahead=True, route_aware=True), schedule=sch_)
+        v_on, m_on, su_on = s_on.run()
+        pv_rows.append(dict(sid=sid, dl_off=runs[sid][4]["deadlocks"], dl_on=su_on["deadlocks"],
+                            col_off=runs[sid][4]["collisions"], col_on=su_on["collisions"]))
+        for e in s_on.lookahead_log:
+            n_hold += 1
+            ok_hold &= PV.check_hold_chain(PV.hold_chain(s_on, e), s_on, e)[0]
+        for r_ in s_on.route_log:
+            n_route += 1
+            ok_route &= PV.check_route_chain(PV.route_chain(s_on, r_), r_)[0] and r_["other_s"] < r_["ghat_s"]
+        voice_lines += VO.lines_from(driver_warnings(m_on, v_on), [], None,
+                                     [(e["t"], PV.hold_chain(s_on, e)[-1]) for e in s_on.lookahead_log],
+                                     [(r_, " ".join(PV.route_chain(s_on, r_))) for r_ in s_on.route_log], max_n=0)
+    s_rt = Sim(road, jam[6], _rep(s2.p, entry_turns=True, lookahead=True, route_aware=True), schedule=list(sched0))
+    s_rt.p = _rep(s_rt.p, alt_route_s=s_rt.free_s[("car", up)] + 120.0)        # other route only 2 min longer (assumed)
+    s_rt.run()
+    for r_ in s_rt.route_log:
+        n_route += 1
+        ok_route &= PV.check_route_chain(PV.route_chain(s_rt, r_), r_)[0] and r_["other_s"] < r_["ghat_s"]
+    P16 = pd.DataFrame(pv_rows)
+    P16.to_csv(OUT / "prevention_results.csv", index=False)
+    check("16 Conditions & prevention", "fair turns + look-ahead: no deadlock in any v2v_rsu scenario", int(P16.dl_on.sum()) == 0,
+          f"{len(P16)} scenarios: deadlocks {int(P16.dl_off.sum())} without -> {int(P16.dl_on.sum())} with")
+    check("16 Conditions & prevention", "prevention adds no collisions", int(P16.col_on.sum()) <= int(P16.col_off.sum()),
+          f"collisions {int(P16.col_off.sum())} without -> {int(P16.col_on.sum())} with")
+    check("16 Conditions & prevention", "every look-ahead / entry-turn decision passes its checker", ok_hold and n_hold > 0,
+          f"{n_hold} decisions")
+    check("16 Conditions & prevention", "every route diversion is faster and its sums check", ok_route and n_route > 0,
+          f"{n_route} route diversions")
+    check("16 Conditions & prevention", "every spoken voice line uses only numbers from its alert and is short",
+          all(x[3] for x in voice_lines) and len(voice_lines) > 0, f"{len(voice_lines)} lines")
+    fog = [sid for sid in R[R.group.str.contains("heavy rain") & (R["mode"] == "no_warning")].scenario_id]
+    fog = fog or [sid for sid in R[R.group.str.startswith("E_")].scenario_id]
+    c_off = sum(runs[sid][4]["collisions"] for sid in fog)
+    c_on = 0
+    for sid in fog:
+        sch_ = [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype) for r in V[V.scenario_id == sid].itertuples()] or None
+        c_on += Sim(road, runs[sid][6], _rep(runs[sid][1].p, safe_speed=True), schedule=sch_).run()[2]["collisions"]
+    check("16 Conditions & prevention", "driving to the conditions does not add collisions in bad weather", c_on <= c_off,
+          f"{len(fog)} weather scenarios: collisions {c_off} -> {c_on}", "TREND")
+
     Cdf = pd.DataFrame(CHECKS)
     Cdf.to_csv(OUT / "checks.csv", index=False)
     hard = Cdf[Cdf.kind == "HARD"]

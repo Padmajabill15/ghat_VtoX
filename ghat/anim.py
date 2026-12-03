@@ -96,6 +96,8 @@ def payload(sim, veh, meet, pullouts=None, hairpins=None, rsu=(), pois=None):
             "prof": [[round(float(s[i]), 1), round(float(z[i]), 1)] for i in idx], "blind": runs,
             "po": po, "hp": hp, "rsu": [float(x) for x in (rsu or [])] if sim.p.mode == "v2v_rsu" else [],
             "veh": vehicles, "ev": ev, "div": div, "holds": holds,
+            "la": [dict(t=e["t"], id=e["vid"], k=e["kind"], po=e.get("po_id")) for e in getattr(sim, "lookahead_log", [])],
+            "rt": [dict(t=r["t"], id=r["vid"], m=round((r["ghat_s"] - r["other_s"]) / 60)) for r in getattr(sim, "route_log", [])],
             "notes": [dict(t=n["t"], id=n["vid"], kind=n["kind"], text=n["text"]) for n in getattr(sim, "fuel_notices", [])
                       if n["kind"] != "poi_start"],
             "pois": [] if pois is None or not len(pois) else
@@ -119,7 +121,8 @@ canvas{width:100%;display:block;border-radius:10px;cursor:grab}
 <select id="spd"><option>1</option><option>5</option><option selected>10</option><option>30</option><option>60</option></select>×
 <input id="t" type="range" min="0" step="0.5" value="0"><span id="clock">0:00</span>
 <span>Zoom</span><button data-z="1" class="z on">Whole road</button><button data-z="2000" class="z">2 km</button><button data-z="600" class="z">600 m</button>
-<label><input id="fol" type="checkbox" checked> follow the action</label></div>
+<label><input id="fol" type="checkbox" checked> follow the action</label>
+<label title="Speak the warnings aloud (browser voice)"><input id="voi" type="checkbox"> 🔊 voice</label></div>
 <canvas id="c"></canvas><div id="log"></div>
 <script>
 const D=__DATA__, H=__H__;
@@ -156,6 +159,9 @@ D.ev.forEach(e=>{
 D.div.forEach(d=>EV.push({t:d.t,dur:20,ids:[d.id],kind:'div',txt:'↪ jam > '+D.jam_km+' km: other route',log:nm(d.id)+' is told the jam is '+(d.jam/1000).toFixed(1)+' km long and takes the other route'}));
 (D.notes||[]).forEach(n=>{const fuel=n.kind.startsWith('fuel');const short=fuel?(n.kind==='fuel_entry'?'⛽ refuel before entering':n.kind==='fuel_empty'?'⛽ OUT OF FUEL':'⛽ '+(n.text.match(/about \d+ km left/)||['low fuel'])[0])
   :'📍 '+n.text.split(': ')[1].split(' (')[0]+' nearby';EV.push({t:n.t,dur:fuel?12:10,ids:[n.id],kind:fuel?'fuelk':'poik',txt:short,log:nm(n.id)+': '+n.text});});
+(D.la||[]).forEach(h=>EV.push(h.k==='entry'?{t:h.t,dur:8,ids:[h.id],kind:'hold',txt:'✋ wait: oncoming traffic on the road',log:nm(h.id)+' waits at the entrance: oncoming vehicles are on the one-lane road (fair turns)',say:'Please wait at the entrance. Oncoming traffic is on the one-lane road.'}
+  :{t:h.t,dur:10,ids:[h.id],kind:'yield',txt:'✋ waiting in pull-out: one-lane stretch ahead',log:nm(h.id)+' waits in pull-out #'+h.po+' before a one-lane stretch with oncoming traffic (look-ahead)',say:'One-lane stretch ahead with oncoming traffic. Wait in pull-out '+h.po+' now.'}));
+(D.rt||[]).forEach(r=>EV.push({t:r.t,dur:15,ids:[r.id],kind:'div',txt:'↪ other route is faster',log:nm(r.id)+' takes the other route: about '+r.m+' min faster than waiting',say:'Long wait ahead. The other route is about '+r.m+' minutes faster. Take it.'}));
 D.holds.forEach(h=>EV.push({t:h.t,dur:6,ids:[h.id],kind:'hold',txt:'✋ wait: vehicle coming',log:nm(h.id)+' is told to wait at the entrance'}));
 EV.sort((a,b)=>a.t-b.t);
 // ---------- vehicle state at time T ----------
@@ -243,10 +249,17 @@ function followTarget(){if(!follow||span>=L)return;const live=EV.filter(e=>e.t<=
   else{const act=D.veh.map(v=>[v,st(v,T)]).filter(([v,s])=>s&&s.s!=='q'&&s.s!=='x');if(act.length)id=act[0][0].id;}
   if(id==null)return;const s=st(vt[id],T);if(!s)return;const x=(s.s==='q'||s.s==='x')?(O(s.pos)<L/2?0:L):O(s.pos);ctr+= (Math.min(Math.max(x,span/2),L-span/2)-ctr)*0.08;}
 function clamp(){ctr=Math.min(Math.max(ctr,span/2-PADX),L-span/2+PADX);if(span>=L)ctr=L/2;}
-function loop(now){const dt=(now-last)/1000;last=now;if(playing){T=Math.min(T+dt*speed,D.tend);}tr.value=T;if(playing){if(T>=D.tend){playing=false;pb.textContent='▶ Play';}}
+let spoken=new Set();
+const SAY={crash:e=>'Collision ahead. Do not move.',stuck:e=>'Vehicles stuck face to face. Hold your position.',near:e=>'Close call. Slow down.',
+  warn:e=>D.v2v&&e.txt.startsWith('⚠')?'Vehicle coming, '+e.txt.match(/\d+/)[0]+' metres ahead. Slow down.':null,yield:e=>'Give way. Pull into the pull-out.',
+  div:e=>'Long jam. Take the other route.',fuelk:e=>e.log.split(': ').slice(1).join(': ').split('.')[0]+'.'};
+function voiceTick(T0,T1){if(!document.getElementById('voi').checked||!('speechSynthesis' in window))return;
+  EV.forEach((e,i)=>{if(e.t>T0&&e.t<=T1&&!spoken.has(i)){spoken.add(i);const s=e.say||(SAY[e.kind]?SAY[e.kind](e):null);
+    if(s&&speechSynthesis.pending===false){const u=new SpeechSynthesisUtterance(s);u.lang='en-IN';speechSynthesis.speak(u);}}});}
+function loop(now){const dt=(now-last)/1000;last=now;if(playing){const T0=T;T=Math.min(T+dt*speed,D.tend);voiceTick(T0,T);}tr.value=T;if(playing){if(T>=D.tend){playing=false;pb.textContent='▶ Play';}}
   followTarget();clamp();document.getElementById('clock').textContent=fmt(T)+' / '+fmt(D.tend);draw();requestAnimationFrame(loop);}
 const pb=document.getElementById('play');pb.onclick=()=>{if(T>=D.tend)T=0;playing=!playing;pb.textContent=playing?'⏸ Pause':'▶ Play';};
-document.getElementById('spd').onchange=e=>speed=+e.target.value;tr.oninput=e=>{T=+e.target.value;};
+document.getElementById('spd').onchange=e=>speed=+e.target.value;tr.oninput=e=>{T=+e.target.value;spoken=new Set();};
 document.getElementById('fol').onchange=e=>follow=e.target.checked;
 document.querySelectorAll('.z').forEach(b=>b.onclick=()=>{document.querySelectorAll('.z').forEach(c=>c.classList.remove('on'));b.classList.add('on');span=+b.dataset.z===1?L:Math.min(L,+b.dataset.z);});
 let drag=null;cv.onmousedown=e=>{drag=[e.clientX,ctr];};addEventListener('mouseup',()=>drag=null);
