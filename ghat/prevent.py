@@ -137,3 +137,64 @@ def compare_routes(ghat_free_s, wait_s, routes, rain=False):
         st.insert(0, "It is raining: the other routes are assumed 10% slower.")
     st.append(f"Fastest: {rows[0]['route']} ({rows[0]['total_s'] / 60:.1f} min).")
     return rows, st
+
+
+# ---------------------------------------------------------------- 3. ambulance priority (notifications)
+def amb_chain(sim, e):
+    """Steps for one ambulance-priority instruction (kinds: queue_jump, entry_hold, make_way, oncoming_wait)."""
+    v, amb = _name(sim, e["vid"]), _name(sim, e["amb"])
+    veh = next(x for x in sim.vehicles if x.vid == e["vid"])
+    end = "bottom" if veh.dir == sim.up_dir else "top"
+    if e["kind"] == "queue_jump":
+        return [f"{amb} is waiting at the {end} entrance behind {e['n_ahead']} vehicle(s).",
+                "An ambulance goes first, so it moves to the front of the queue.",
+                "Decision: the ambulance enters next."]
+    if e["kind"] == "entry_hold":
+        st = [f"{v} is waiting at the {end} entrance."]
+        st.append(f"{amb} is on the one-lane road at km {e['amb_km']:.2f}, coming towards this entrance."
+                  if e["amb_on_road"] else f"{amb} is waiting at the other entrance and takes the next turn.")
+        st.append("Decision: hold here and do not enter until the ambulance has passed.")
+        return st
+    if e["kind"] == "make_way":
+        return [f"{amb} is {e['dist_m']:.0f} m behind {v}, going the same way.",
+                f"The next free pull-out for {v} is #{e['po_id']} at km {e['po_km']:.2f}, {e['po_ahead_m']:.0f} m ahead.",
+                f"Decision: {v} pulls into pull-out #{e['po_id']} and waits until the ambulance has passed."]
+    return [f"{amb} is coming towards {v}, {e['dist_m']:.0f} m away.",
+            f"Pull-out #{e['po_id']} at km {e['po_km']:.2f} is {e['po_ahead_m']:.0f} m ahead. {e['po_ahead_m']:.0f} m is less "
+            f"than {e['dist_m']:.0f} m, so {v} reaches it before the ambulance.",
+            f"Decision: {v} pulls into pull-out #{e['po_id']} and waits until the ambulance has passed."]
+
+
+def check_amb_chain(steps, sim, e):
+    """(ok, problems): numbers from the log, comparisons true, the instruction is consistent with the situation."""
+    probs = []
+    amb = next((x for x in sim.vehicles if x.vid == e["amb"]), None)
+    if amb is None or amb.vtype != "ambulance":
+        probs.append("the vehicle given priority is not an ambulance")
+    nums = {str(e["vid"]), str(e["amb"])}
+    if e["kind"] == "queue_jump":
+        nums.add(str(e["n_ahead"]))
+        if e["n_ahead"] < 1:
+            probs.append("nobody was ahead in the queue")
+    elif e["kind"] == "entry_hold":
+        nums.add(f"{e['amb_km']:.2f}")
+        v = next(x for x in sim.vehicles if x.vid == e["vid"])
+        if amb is not None and amb.dir == v.dir:
+            probs.append("held for an ambulance going the same way")
+    else:
+        nums |= {f"{e['dist_m']:.0f}", str(e["po_id"]), f"{e['po_km']:.2f}", f"{e['po_ahead_m']:.0f}"}
+        v = next(x for x in sim.vehicles if x.vid == e["vid"])
+        if amb is not None and (amb.dir == v.dir) != (e["kind"] == "make_way"):
+            probs.append("direction does not match the instruction")
+        if e["dist_m"] > sim.p.amb_notify_m:
+            probs.append("told from further away than the notification range")
+        if e["kind"] == "oncoming_wait" and not e["po_ahead_m"] < e["dist_m"]:
+            probs.append("the pull-out is not before the ambulance")
+    for s in steps:
+        for n in re.findall(r"\d+(?:\.\d+)?", s):
+            if n not in nums:
+                probs.append(f"number {n} not in the log")
+        for x, y in re.findall(r"(\d+) m is less than (\d+) m", s):
+            if not float(x) < float(y):
+                probs.append(f"'{x} m is less than {y} m' is false")
+    return not probs, probs

@@ -68,3 +68,8 @@ feature,check,kind,result,detail
 16 Conditions & prevention,every route diversion is faster and its sums check,HARD,PASS,22 route diversions
 16 Conditions & prevention,every spoken voice line uses only numbers from its alert and is short,HARD,PASS,97 lines
 16 Conditions & prevention,driving to the conditions does not add collisions in bad weather,TREND,PASS,2 weather scenarios: collisions 10 -> 3
+17 Ambulance priority,no collisions and no deadlocks in any extreme case,HARD,PASS,"5 cases: collisions 0, deadlocks 0 (without: 0 / 81)"
+17 Ambulance priority,every ambulance reaches the end of the ghat,HARD,PASS,6 ambulances
+17 Ambulance priority,the first ambulance is faster than without priority,TREND,PASS,"back of a slow queue: 758 -> 682 s; behind convoy, oncoming convoy: 1859 -> 621 s; two ambulances face to face: 1492 -> 604 s; back of a busy entrance queue: 2180 -> 806 s; downhill behind 10 vehicles: 536 -> 536 s"
+17 Ambulance priority,every ambulance instruction passes its checker and its voice line,HARD,PASS,32 instructions
+17 Ambulance priority,the pseudo ambulance scenarios get no extra collisions,HARD,PASS,8 scenarios: collisions 0 -> 0

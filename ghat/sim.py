@@ -86,6 +86,9 @@ class SimParams:
     lookahead: bool = False            # stop a deadlock before it happens: wait at a pull-out before a one-lane stretch
     entry_turns: bool = False          # stop deadlocks at the entrances: enter only when no oncoming vehicle is on the road
     turn_s: float = 120.0              # entry_turns: the other end gets its turn once its first vehicle waited this long
+    ambulance_priority: bool = False   # ambulance anywhere in a queue goes first: front of the entrance queue, vehicles ahead
+                                       # pull in to let it pass, oncoming vehicles wait in a pull-out, the far end holds entries
+    amb_notify_m: float = 800.0        # ambulance priority: vehicles within this distance are told (siren V2X broadcast), ASSUMED
     lookahead_net: bool = True         # look-ahead: roadside units share what they see (networked RSUs), ASSUMED
     route_aware: bool = False          # divert at the entrance when the other route is expected to be faster
     alt_route_s: float | None = None   # other route's trip time (s); None -> this road's car free time + detour_s
@@ -110,6 +113,7 @@ class Vehicle:
     t_exit: float = math.nan
     t_divert: float = math.nan
     detour_extra: float = math.nan   # route-aware diversion: extra trip time of the chosen other route (s)
+    amb_wait: int | None = None      # ambulance priority: waiting in a pull-out until this ambulance has passed
     last_move: float = 0.0
     aware: dict = field(default_factory=dict)   # oncoming vid -> time first known
 
@@ -131,6 +135,7 @@ class Sim:
         self.b_arr = self.mu * G
         self.cap = cap_array(road.s, self.p.surface)
         self.lookahead_log, self.route_log, self._cumt = [], [], {}
+        self.amb_log, self._amb_told = [], set()
         self.po = [dict(id=int(r.id), a=float(r.s_start_m), b=float(r.s_end_m), length=float(r.length_m),
                         occ=None, end=False, left_of=self._left_of(r)) for r in pullouts.itertuples()]
         self.po += [dict(id=-1, a=-50.0, b=0.0, length=50.0, occ=None, end=True),
@@ -526,7 +531,7 @@ class Sim:
                         cons.append((g - 15.0, s))
                     else:
                         v_lim = min(v_lim, s)
-            if o is not None and o.vid in v.aware and (v.state == "drive" or reversing):   # reverser: stop first
+            if o is not None and o.vid in v.aware and (v.state == "drive" or reversing or v.amb_wait is not None):
                 if self.t < v.aware[o.vid] + p.reaction_s:
                     v_lim = min(v_lim, v.v)             # still reacting: no new action yet
                 else:
@@ -577,9 +582,21 @@ class Sim:
                     a.aware.setdefault(b.vid, self.t)
                     b.aware.setdefault(a.vid, self.t)
 
+    def _amb_passed(self, v):
+        a = next((w for w in self.vehicles if w.vid == v.amb_wait), None)
+        if a is None or a.state not in ("drive", "to_pullout", "in_pullout"):
+            return True
+        if a.dir == v.dir:                                 # behind me: passed once its rear is ahead of my front
+            return (self.rear(a) - v.pos) * v.dir > 2.0
+        return self.gap(v, a) < -(v.length + a.length + 2.0)   # oncoming: passed once fully behind me
+
     def _resume(self):
         lane = self.lane()
         for v in [w for w in self.vehicles if w.state == "in_pullout"]:
+            if v.amb_wait is not None:
+                if not self._amb_passed(v):
+                    continue
+                v.amb_wait = None
             blocked = any(w.dir != v.dir and -(v.length + w.length + 2) < self.gap(v, w)
                           and (self.gap(v, w) < 0 or self.knows(v, w, self.gap(v, w))) for w in lane)
             blocked = blocked or any(
@@ -614,11 +631,28 @@ class Sim:
             if self.priority and self.v2v and self.priority.on("hold_at_entry") and any(
                     w.dir != d and self.knows(v, w, self.gap(v, w)) for w in lane if self.gap(v, w) >= 0):
                 continue
+            if self.p.ambulance_priority and v.vtype != "ambulance":
+                amb = next((w for w in self.vehicles if w.vtype == "ambulance" and w.dir != d
+                            and w.state in ("drive", "to_pullout", "in_pullout")), None)
+                amb_q = next((w for w in self.queues[-d][:1] if w.vtype == "ambulance"), None) if self.p.entry_turns else None
+                if amb is not None or amb_q is not None:
+                    a_ = amb or amb_q
+                    if (v.vid, "amb_entry", a_.vid) not in self._amb_told:
+                        self._amb_told.add((v.vid, "amb_entry", a_.vid))
+                        self.amb_log.append(dict(t=self.t, kind="entry_hold", vid=v.vid, amb=a_.vid, v_type=v.vtype,
+                                                 amb_km=round(a_.pos / 1000, 2), amb_on_road=amb is not None))
+                    continue
             if self.p.entry_turns and v.vtype != "two_wheeler":   # stop deadlocks at the entrance: fair one-way turns
                 opp_on = [w for w in self.vehicles if w.dir != d and w.vtype != "two_wheeler"
                           and w.state in ("drive", "to_pullout", "in_pullout")]
                 other = [w for w in self.queues[-d] if w.vtype != "two_wheeler"]
                 turn = other[0] if other and self.t - other[0].t_arrive > self.p.turn_s and other[0].t_arrive < v.t_arrive else None
+                if self.p.ambulance_priority and v.vtype == "ambulance" and (turn is None or turn.vtype != "ambulance"):
+                    turn = None                                # the ambulance takes the next turn
+                    moving = [w for w in opp_on if w.state != "in_pullout"]
+                    free = [po for po in self.po if not po["end"] and po["occ"] is None]
+                    if len(moving) <= len(free) and not any(w.vtype == "ambulance" for w in moving):
+                        opp_on = []                            # every oncoming vehicle can wait in a free pull-out
                 if opp_on or turn is not None:
                     if (v.vid, "entry") not in self._held:
                         self._held.add((v.vid, "entry"))
@@ -666,6 +700,8 @@ class Sim:
     def _sense(self):
         """First half of a step: arrivals, entries, awareness. Returns the context _act needs."""
         self._arrivals()
+        if self.p.ambulance_priority:
+            self._amb_queue()
         self._divert()
         if self.p.route_aware:
             self._route()
@@ -702,6 +738,8 @@ class Sim:
         lane, lead, opp, passing = ctx["lane"], ctx["lead"], ctx["opp"], ctx["passing"]
         if self.p.lookahead and start == 0:
             self._lookahead(lane)
+        if self.p.ambulance_priority and start == 0:
+            self._ambulance(lane)
         for i in range(start, len(ctx["pairs"])):
             self._before_decide(ctx, i)
             v, o = ctx["pairs"][i]
@@ -725,6 +763,58 @@ class Sim:
         c = self._cumt[k]
         i, j = int(self.road.idx(v.pos)), int(self.road.idx(min(max(x, 0.0), self.L)))
         return float(abs(c[j] - c[i]))
+
+    # ---------- ambulance priority ----------
+    def _amb_queue(self):
+        """An ambulance waiting at an entrance moves to the front of the queue."""
+        for d in (1, -1):
+            q = self.queues[d]
+            for k, a in enumerate(q):
+                if a.vtype == "ambulance" and k > 0 and all(w.vtype != "ambulance" for w in q[:k]):
+                    q.insert(0, q.pop(k))
+                    self.amb_log.append(dict(t=self.t, kind="queue_jump", vid=a.vid, amb=a.vid, v_type="ambulance",
+                                             n_ahead=k))
+
+    def _amb_known(self, a, w):
+        """Is w told about ambulance a? Radio/sight awareness either way, or both covered by the roadside network."""
+        if a.vid in w.aware or w.vid in a.aware:
+            return True
+        return bool(self.v2v and len(self.rsu) and self._covered(a.pos) and self._covered(w.pos))
+
+    def _ambulance(self, lane):
+        """Vehicles near an ambulance make way: those AHEAD of it (same direction) pull into their next free pull-out
+        and wait until it has passed; ONCOMING ones pull into a free pull-out before the ambulance reaches them.
+        Every instruction is logged with its numbers for the checked explanation (ghat/prevent.py amb_chain)."""
+        p = self.p
+        for a in [x for x in lane if x.vtype == "ambulance"]:
+            for w in sorted(lane, key=lambda x: abs(x.pos - a.pos)):
+                if w is a or w.vtype in ("ambulance", "two_wheeler") or w.state != "drive":
+                    continue
+                same = w.dir == a.dir
+                dist = (w.pos - a.pos) * a.dir if same else self.gap(w, a)
+                if dist <= 0 or dist > p.amb_notify_m or not (same or self._amb_known(a, w)):
+                    continue
+                if same and not (a.vid in w.aware or self.v2v or dist <= 300.0):
+                    continue                                   # no radio: only a siren heard within ~300 m (ASSUMED)
+                stop_need = w.v ** 2 / (2 * p.comfort_decel) + 1.0
+                limit = dist - a.length - p.margin_m if not same else math.inf   # oncoming: pull-out must be before the ambulance
+                cands = sorted(((self.target_pos(w, po) - w.pos) * w.dir, po["id"], po) for po in self.po
+                               if not po["end"] and self.usable(w, po)
+                               and stop_need <= (self.target_pos(w, po) - w.pos) * w.dir <= min(limit, stop_need + 300.0))
+                po = None
+                for dd, _, c in cands:
+                    tgt = self.target_pos(w, c)
+                    if not any(o.dir != w.dir and o is not w and (o.pos - w.pos) * w.dir > -(o.length + w.length)
+                               and (o.pos - tgt) * w.dir <= o.length + p.margin_m for o in lane):
+                        po = c                                 # no oncoming vehicle between w and that pull-out
+                    break
+                if po is None:
+                    continue
+                w.state, w.target, w.reverse, w.amb_wait = "to_pullout", po, False, a.vid
+                po["occ"] = w.vid
+                self.amb_log.append(dict(t=self.t, kind="make_way" if same else "oncoming_wait", vid=w.vid, amb=a.vid,
+                                         v_type=w.vtype, dist_m=float(dist), po_id=po["id"],
+                                         po_km=round(self.target_pos(w, po) / 1000, 2), po_ahead_m=float(cands[0][0])))
 
     def _covered(self, x):
         return bool(np.any(np.abs(self.rsu - x) <= self.p.rsu_range_m))

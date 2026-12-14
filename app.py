@@ -20,6 +20,14 @@ import re
 import streamlit as st
 import streamlit.components.v1 as components
 
+
+def show_html(page, height):
+    """Show an HTML page: st.iframe on new Streamlit, components.html on old."""
+    if hasattr(st, "iframe"):
+        st.iframe(page, height=height)
+    else:
+        components.html(page, height=height, scrolling=True)
+
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
@@ -63,11 +71,17 @@ PRESETS = {
     "Long jam -> diversion (44 vehicles)": [("truck", "UP", 0), ("bus", "UP", 20), ("truck", "DOWN", 0), ("bus", "DOWN", 20)]
                                            + [(["car", "car", "truck", "bus"][i % 4], "UP" if i % 2 else "DOWN", 300 + 30 * i)
                                               for i in range(40)],
+    "Ambulance at the back of a long queue (extreme)": [(["truck", "bus"][i % 2], "DOWN", 8 * i) for i in range(5)]
+                                                       + [(["car", "truck", "bus"][i % 3], "UP", 60 + i) for i in range(10)]
+                                                       + [("ambulance", "UP", 75)],
     "Start empty (build your own)": [("car", "UP", 0)],
 }
 PRESET_NOTES = {
     "Truck uphill meets car downhill": "Basic meeting: one heavy and one light vehicle, who yields?",
     "Truck and bus, then a car": "Two heavy vehicles meet, then a third arrives behind.",
+    "Ambulance at the back of a long queue (extreme)": "An ambulance arrives behind 10 vehicles while 5 heavy vehicles come down. "
+        "Tick '🚑 Ambulance priority' (sidebar: Road surface ... voice) and compare: it moves to the front, vehicles ahead pull in, "
+        "oncoming ones wait. Use Duration 4800 s.",
     "Ambulance rushes downhill past a truck": "Emergency vehicle gets priority.",
     "Two-wheeler and bus": "A two-wheeler squeezes past instead of waiting.",
     "Busy morning (6 vehicles)": "Mixed traffic: collisions, close calls and deadlocks can all appear.",
@@ -427,10 +441,14 @@ with st.sidebar:
         alt_s = min((r["length_km"] / r["speed_kmh"] * 3600 for r in routes), default=None)
         st.caption(f"This ghat takes a car about {car_free / 60:.0f} min with no waiting. Other routes are ASSUMED unless "
                    "you type real lengths and average speeds.")
+        amb_on = st.checkbox("🚑 Ambulance priority (front of the queue, vehicles ahead pull in, oncoming wait)", key="amb_on",
+                             help="An ambulance anywhere in a queue goes first: it moves to the front of the entrance queue, "
+                                  "vehicles ahead of it pull into their next pull-out, oncoming vehicles wait in a pull-out, and "
+                                  "the far entrance holds new vehicles. Vehicles within 800 m are told (ASSUMED siren V2X range).")
         voice_on = st.checkbox("🔊 Voice alerts (browser voice, offline in Chrome / Edge)", key="voice_on")
         voice_lang = st.selectbox("Voice", ["en-IN", "en-GB", "en-US"], key="voice_lang") if voice_on else "en-IN"
     wx = dict(wx, surface=surface, safe_speed=safe_on, lookahead=look_on, entry_turns=turns_on, route_aware=route_on,
-              alt_route_s=alt_s)
+              alt_route_s=alt_s, ambulance_priority=amb_on)
     # <<< road surface ...
     with st.expander("Fuel and nearby places"):
         low_km = st.slider("Warn when the fuel left is enough for less than (km)", 5, 50, 20, step=5, key="low_km")
@@ -700,8 +718,7 @@ if res and res["road"] == name:
     if st.toggle("Show the cartoon view", value=True, key="cartoon_on"):
         try:
             if getattr(sim, "anim", None):
-                components.html(cartoon.html(cartoon.payload(sim, veh, meet, hairpins=hp, rsu=tuple(sim.p.rsu_s), pois=pois_df), 580),
-                                height=580)
+                show_html(cartoon.html(cartoon.payload(sim, veh, meet, hairpins=hp, rsu=tuple(sim.p.rsu_s), pois=pois_df), 580), 580)
                 st.caption("Side view of the hill (height exaggerated): uphill traffic starts on the left. Press Play; "
                            "zoom in to follow the vehicles. Bubbles show warnings, who gives way, stand-offs, collisions "
                            "and diversions to the other route.")
@@ -829,15 +846,37 @@ if res and res["road"] == name:
             w_end, _ = sim.wait_estimate(sim.up_dir)
             rows_, rst_ = prevmod.compare_routes(sim.free_s[("car", sim.up_dir)], w_end, routes, rain=sim.p.friction < 0.38)
             st.caption("A car arriving at the bottom at the end of the run: " + " ".join(rst_))
+        ab_ = getattr(sim, "amb_log", [])
+        if sim.p.ambulance_priority:
+            st.markdown("#### 🚑 Ambulance priority")
+            amb_rows = veh[veh.vtype == "ambulance"]
+            for r_ in amb_rows.itertuples():
+                free_ = sim.free_s[("ambulance", r_.dir)]
+                st.write(f"{veh_name(veh, r_.vid)}: " + (f"trip {r_.t_exit - r_.t_arrive:.0f} s (free road {free_:.0f} s)"
+                                                       if r_.state == "done" else f"still {r_.state} when the run ended"))
+            from collections import Counter as _C
+            c_ = _C(e["kind"] for e in ab_)
+            st.write(f"Instructions sent: {c_.get('queue_jump', 0)} moved to the front of the queue, {c_.get('make_way', 0)} "
+                     f"vehicle(s) ahead pulled in, {c_.get('oncoming_wait', 0)} oncoming vehicle(s) waited, "
+                     f"{c_.get('entry_hold', 0)} held at an entrance.")
+            if ab_:
+                a_ = st.selectbox("See the reasoning for", list(range(len(ab_))), key="amb_pick",
+                                  format_func=lambda i: f"{ab_[i]['t']:.0f} s: {veh_name(veh, ab_[i]['vid'])} "
+                                                        f"({ab_[i]['kind'].replace('_', ' ')})")
+                as_ = prevmod.amb_chain(sim, ab_[a_])
+                for k_, t_ in enumerate(as_, 1):
+                    st.write(f"{k_}. {t_}")
+                oka_, pa_ = prevmod.check_amb_chain(as_, sim, ab_[a_])
+                (st.success if oka_ else st.error)("checked against the simulator's log" if oka_ else "check failed: " + "; ".join(pa_))
         if st.session_state.get("voice_on"):
             st.markdown("#### 🔊 Voice alerts")
             holds_v = [(e["t"], prevmod.hold_chain(sim, e)[-1]) for e in la_[:6]]
             routes_v = [(r, " ".join(prevmod.route_chain(sim, r))) for r in getattr(sim, "route_log", [])[:4]]
             vl_ = voicemod.lines_from(driver_warnings(meet, veh)[:6],
                                       make_alerts(meet, veh, getattr(sim, "diversions", []), sim.p.jam_limit_m, sim.p.detour_s)[:4],
-                                      ct_ if len(ct_) else None, holds_v, routes_v)
-            components.html(voicemod.html(vl_, st.session_state.get("voice_lang", "en-IN")), height=min(80 + 34 * len(vl_), 460),
-                            scrolling=True)
+                                      ct_ if len(ct_) else None, holds_v, routes_v,
+                                      amb=[(e["t"], " ".join(prevmod.amb_chain(sim, e))) for e in ab_[:6]])
+            show_html(voicemod.html(vl_, st.session_state.get("voice_lang", "en-IN")), min(80 + 34 * len(vl_), 460))
             bad_ = sum(not x[3] for x in vl_)
             st.caption("Each spoken line may use only numbers from its checked alert" +
                        (f"; {bad_} line(s) failed that check and are not spoken." if bad_ else "; all lines passed.") +

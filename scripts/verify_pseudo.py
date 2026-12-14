@@ -546,6 +546,55 @@ def main():
     check("16 Conditions & prevention", "driving to the conditions does not add collisions in bad weather", c_on <= c_off,
           f"{len(fog)} weather scenarios: collisions {c_off} -> {c_on}", "TREND")
 
+    # 17 ambulance priority (add-on; off by default), with extreme cases
+    UPd = up
+    ext = {
+        "back of a slow queue": [(i * 3.0, UPd, ["truck", "bus"][i % 2]) for i in range(10)] + [(35.0, UPd, "ambulance")],
+        "behind convoy, oncoming convoy": [(i * 5.0, UPd, ["truck", "bus", "car"][i % 3]) for i in range(6)] + [(35.0, UPd, "ambulance")]
+                                          + [(i * 5.0, -UPd, ["truck", "bus", "car"][i % 3]) for i in range(6)],
+        "two ambulances face to face": [(i * 6.0, UPd, "truck") for i in range(4)] + [(30.0, UPd, "ambulance")]
+                                       + [(i * 6.0, -UPd, "bus") for i in range(4)] + [(30.0, -UPd, "ambulance")],
+        "back of a busy entrance queue": [(i * 8.0, -UPd, ["truck", "bus"][i % 2]) for i in range(5)]
+                                         + [(60.0 + i, UPd, ["car", "truck", "bus"][i % 3]) for i in range(10)] + [(75.0, UPd, "ambulance")],
+        "downhill behind 10 vehicles": [(i * 4.0, -UPd, ["bus", "truck"][i % 2]) for i in range(10)] + [(45.0, -UPd, "ambulance")],
+    }
+    rsu17 = tuple(float(v) for v in (hp.s_start_m + hp.s_end_m) / 2)
+    a_rows, ok_ch, n_ch, ok_vo = [], True, 0, True
+    for nm_, sch_ in ext.items():
+        for lab_, kw_ in (("off", {}), ("on", dict(ambulance_priority=True, entry_turns=True, lookahead=True))):
+            p17 = SimParams(mode="v2v_rsu", rsu_s=rsu17, min_warn_m=200.0, queue_gap_m=200.0, duration_s=4800, **kw_)
+            s17 = Sim(road, po, p17, schedule=list(sch_))
+            v17, _, su17 = s17.run()
+            am = v17[v17.vtype == "ambulance"]
+            trip = [float(r.t_exit - r.t_arrive) if r.state == "done" else float("inf") for r in am.itertuples()]
+            a_rows.append(dict(case=nm_, setting=lab_, amb_trip_s=trip, collisions=su17["collisions"], deadlocks=su17["deadlocks"]))
+            for e in s17.amb_log:
+                st_ = PV.amb_chain(s17, e)
+                n_ch += 1
+                ok_ch &= PV.check_amb_chain(st_, s17, e)[0]
+                ok_vo &= VO.lines_from(amb=[(e["t"], " ".join(st_))], max_n=0)[0][3]
+    A17 = pd.DataFrame(a_rows)
+    A17.to_csv(OUT / "ambulance_results.csv", index=False)
+    on17, off17 = A17[A17.setting == "on"].reset_index(drop=True), A17[A17.setting == "off"].reset_index(drop=True)
+    check("17 Ambulance priority", "no collisions and no deadlocks in any extreme case", int(on17.collisions.sum()) == 0 and int(on17.deadlocks.sum()) == 0,
+          f"{len(on17)} cases: collisions {int(on17.collisions.sum())}, deadlocks {int(on17.deadlocks.sum())} (without: "
+          f"{int(off17.collisions.sum())} / {int(off17.deadlocks.sum())})")
+    check("17 Ambulance priority", "every ambulance reaches the end of the ghat", all(x < float("inf") for t_ in on17.amb_trip_s for x in t_),
+          f"{sum(len(t_) for t_ in on17.amb_trip_s)} ambulances")
+    faster = sum(min(a_) < min(b_) for a_, b_ in zip(on17.amb_trip_s, off17.amb_trip_s))
+    check("17 Ambulance priority", "the first ambulance is faster than without priority", faster >= len(on17) - 1,
+          "; ".join(f"{c}: {min(b_):.0f} -> {min(a_):.0f} s" for c, a_, b_ in zip(on17.case, on17.amb_trip_s, off17.amb_trip_s)), "TREND")
+    check("17 Ambulance priority", "every ambulance instruction passes its checker and its voice line", ok_ch and ok_vo and n_ch > 0,
+          f"{n_ch} instructions")
+    amb_sids = [sid for sid in R[R.group.str.startswith("B_")].scenario_id]
+    c_b, c_a = 0, 0
+    for sid in amb_sids:
+        sch_ = [(r.arrival_s, up if r.direction == "UP" else -up, r.vtype) for r in V[V.scenario_id == sid].itertuples()] or None
+        c_b += runs[sid][4]["collisions"]
+        c_a += Sim(road, runs[sid][6], _rep(runs[sid][1].p, ambulance_priority=True), schedule=sch_).run()[2]["collisions"]
+    check("17 Ambulance priority", "the pseudo ambulance scenarios get no extra collisions", c_a <= c_b,
+          f"{len(amb_sids)} scenarios: collisions {c_b} -> {c_a}")
+
     Cdf = pd.DataFrame(CHECKS)
     Cdf.to_csv(OUT / "checks.csv", index=False)
     hard = Cdf[Cdf.kind == "HARD"]

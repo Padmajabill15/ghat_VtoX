@@ -18,7 +18,7 @@ def say(kind, src):
     """Short spoken line for one alert dict / chain (kind decides the template). Returns text."""
     if kind == "warning":                                    # driver_warnings() row
         gap = f"{src['gap_m']:.0f}"
-        act = src["action"].split(";")[0].replace(" should get into the pull-out", " pull into the pull-out")
+        act = src["action"].split(";")[0].replace(" should get into the pull-out", " pull into the pull-out").rstrip(". ")
         return f"Vehicle coming, {gap} metres ahead. {act}."
     if kind == "alert":                                      # alerts() row
         k = src.get("kind", "")
@@ -41,6 +41,16 @@ def say(kind, src):
         return f"One-lane stretch ahead with oncoming traffic. Wait in pull-out {m.group(1) if m else ''} now.".replace("  ", " ")
     if kind == "route":                                      # route_log row
         return f"Long wait ahead. The other route is about {(src['ghat_s'] - src['other_s']) / 60:.0f} minutes faster. Take it."
+    if kind == "amb":                                        # prevent.amb_chain() steps joined
+        t = src["text"]
+        m = re.search(r"(\d+) m (behind|away)", t)
+        if "coming towards" in t and m:
+            return f"Ambulance coming towards you, {m.group(1)} metres away. Pull into the pull-out ahead and wait."
+        if "behind" in t and m:
+            return f"Ambulance behind you, {m.group(1)} metres. Pull into the next pull-out and let it pass."
+        if "front of the queue" in t:
+            return "Ambulance moving to the front. Please let it go first."
+        return "Ambulance coming. Please wait at the entrance."
     if kind == "fuel":
         return src["text"].split(".")[0] + "."
     raise ValueError(kind)
@@ -58,7 +68,7 @@ def check_line(line, source_text):
     return not probs, probs
 
 
-def lines_from(warnings=(), alerts=(), speed_rows=None, holds=(), routes=(), max_n=12):
+def lines_from(warnings=(), alerts=(), speed_rows=None, holds=(), routes=(), max_n=12, amb=()):
     """[(t, text, source_text, ok)] in time order: driver warnings, alerts, look-ahead holds, route advice, speed advice."""
     out = []
     for w in warnings:
@@ -69,6 +79,8 @@ def lines_from(warnings=(), alerts=(), speed_rows=None, holds=(), routes=(), max
             out.append((a["t"], say("alert", a), f"{a['headline']} {a['action']}"))
     for t, txt in holds:
         out.append((t, say("hold", {"text": txt}), txt))
+    for t, txt in amb:
+        out.append((t, say("amb", {"text": txt}), txt))
     for r, txt in routes:
         out.append((r["t"], say("route", r), txt + f" {(r['ghat_s'] - r['other_s']) / 60:.0f}"))
     out.sort(key=lambda x: x[0])

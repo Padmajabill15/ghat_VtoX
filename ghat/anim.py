@@ -97,6 +97,8 @@ def payload(sim, veh, meet, pullouts=None, hairpins=None, rsu=(), pois=None):
             "po": po, "hp": hp, "rsu": [float(x) for x in (rsu or [])] if sim.p.mode == "v2v_rsu" else [],
             "veh": vehicles, "ev": ev, "div": div, "holds": holds,
             "la": [dict(t=e["t"], id=e["vid"], k=e["kind"], po=e.get("po_id")) for e in getattr(sim, "lookahead_log", [])],
+            "ab": [dict(t=e["t"], id=e["vid"], k=e["kind"], po=e.get("po_id"), d=round(e.get("dist_m", 0)))
+                   for e in getattr(sim, "amb_log", [])],
             "rt": [dict(t=r["t"], id=r["vid"], m=round((r["ghat_s"] - r["other_s"]) / 60)) for r in getattr(sim, "route_log", [])],
             "notes": [dict(t=n["t"], id=n["vid"], kind=n["kind"], text=n["text"]) for n in getattr(sim, "fuel_notices", [])
                       if n["kind"] != "poi_start"],
@@ -161,6 +163,10 @@ D.div.forEach(d=>EV.push({t:d.t,dur:20,ids:[d.id],kind:'div',txt:'↪ jam > '+D.
   :'📍 '+n.text.split(': ')[1].split(' (')[0]+' nearby';EV.push({t:n.t,dur:fuel?12:10,ids:[n.id],kind:fuel?'fuelk':'poik',txt:short,log:nm(n.id)+': '+n.text});});
 (D.la||[]).forEach(h=>EV.push(h.k==='entry'?{t:h.t,dur:8,ids:[h.id],kind:'hold',txt:'✋ wait: oncoming traffic on the road',log:nm(h.id)+' waits at the entrance: oncoming vehicles are on the one-lane road (fair turns)',say:'Please wait at the entrance. Oncoming traffic is on the one-lane road.'}
   :{t:h.t,dur:10,ids:[h.id],kind:'yield',txt:'✋ waiting in pull-out: one-lane stretch ahead',log:nm(h.id)+' waits in pull-out #'+h.po+' before a one-lane stretch with oncoming traffic (look-ahead)',say:'One-lane stretch ahead with oncoming traffic. Wait in pull-out '+h.po+' now.'}));
+(D.ab||[]).forEach(a=>EV.push({queue_jump:{t:a.t,dur:8,ids:[a.id],kind:'yield',txt:'🚑 ambulance to the front',log:nm(a.id)+' moves to the front of the entrance queue',say:'Ambulance moving to the front. Please let it go first.'},
+  entry_hold:{t:a.t,dur:8,ids:[a.id],kind:'hold',txt:'🚑 hold: ambulance coming',log:nm(a.id)+' holds at the entrance: an ambulance is coming',say:'Ambulance coming. Please wait at the entrance.'},
+  make_way:{t:a.t,dur:10,ids:[a.id],kind:'yield',txt:'🚑 pulling in for the ambulance',log:nm(a.id)+' pulls into pull-out #'+a.po+' to let the ambulance ('+a.d+' m behind) pass',say:'Ambulance behind you, '+a.d+' metres. Pull into the next pull-out and let it pass.'},
+  oncoming_wait:{t:a.t,dur:10,ids:[a.id],kind:'yield',txt:'🚑 waiting for the ambulance',log:nm(a.id)+' waits in pull-out #'+a.po+' for the ambulance coming towards it ('+a.d+' m)',say:'Ambulance coming towards you, '+a.d+' metres away. Pull into the pull-out ahead and wait.'}}[a.k]));
 (D.rt||[]).forEach(r=>EV.push({t:r.t,dur:15,ids:[r.id],kind:'div',txt:'↪ other route is faster',log:nm(r.id)+' takes the other route: about '+r.m+' min faster than waiting',say:'Long wait ahead. The other route is about '+r.m+' minutes faster. Take it.'}));
 D.holds.forEach(h=>EV.push({t:h.t,dur:6,ids:[h.id],kind:'hold',txt:'✋ wait: vehicle coming',log:nm(h.id)+' is told to wait at the entrance'}));
 EV.sort((a,b)=>a.t-b.t);

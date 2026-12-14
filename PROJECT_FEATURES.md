@@ -189,3 +189,18 @@ Run: .venv\Scripts\Activate.ps1 ; python -m unittest discover -s tests
 - Tests: tests/test_conditions_prevent.py (7); full suite 118 pass. verify_pseudo.py section 16 (8 checks):
   54/54 HARD, 15/15 TREND (38 v2v_rsu scenarios: deadlocks 363 -> 0, collisions 0 -> 0; 376 speed chains, 73 hold
   decisions, 22 route diversions, 97 voice lines all pass their checkers).
+
+## 20. Ambulance priority, including extreme queues (12 Dec 2026, optional, off by default)
+- SimParams.ambulance_priority (sidebar: "🚑 Ambulance priority"): an ambulance waiting at an entrance moves to the front of
+  the queue; vehicles ahead of it (same direction, within amb_notify_m = 800 m, ASSUMED siren V2X range) pull into their next
+  free pull-out within reach and wait until it has passed; oncoming vehicles pull into a free pull-out before it reaches them;
+  the far entrance holds new vehicles while it is on the road. With fair turns the ambulance takes the next turn and may
+  enter when every oncoming vehicle has a free pull-out. Vehicles going to such a pull-out still stop for oncoming traffic.
+- prevent.amb_chain()/check_amb_chain(): checked reason for every instruction; voice lines ("Ambulance behind you ...");
+  cartoon bubbles; app section "🚑 Ambulance priority"; preset "Ambulance at the back of a long queue (extreme)".
+- Extreme cases on Agumbe (all options on): ambulance trip behind convoy + oncoming convoy 3580 -> 1688 s, heavy two-way
+  traffic never -> 1721 s, back of a busy entrance queue 4617 -> 1998 s; 0 collisions, 0 deadlocks in every case.
+  Limit: it can only pass where a vehicle can pull in (12 slow vehicles, 11 pull-outs: little gain; with IRC:52 30% faster).
+- Bugs found while building it: vehicles sent to far pull-outs ignored oncoming traffic (collisions) -> pull-out must be
+  within 300 m and the oncoming stop rule stays on; two ambulances: one now waits instead of meeting on one lane.
+- tests/test_ambulance.py (5); full suite 123 pass. verify_pseudo.py section 17 (5 checks): 58/58 HARD, 16/16 TREND.

@@ -4,8 +4,8 @@ PSEUDO data: a made-up road and made-up traffic built by `scripts/make_pseudo_da
 It tests that the code behaves as designed. It says nothing about real traffic.
 Planted-bug test: run scripts/mutation_test_pseudo.py (results in mutation_test.md).
 
-**HARD checks (must hold): 54/54 passed.**  
-**TREND checks (expected on average): 15/15 seen.**
+**HARD checks (must hold): 58/58 passed.**  
+**TREND checks (expected on average): 16/16 seen.**
 
 Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way situations, 5 weather readings, 800 messages in 80 message sequences; road 3.62 km with 10 built-in hairpins.
 
@@ -80,3 +80,8 @@ Dataset: 89 scenarios, 540 simulated vehicles, 300 radio messages, 400 give-way 
 | 67 | 16 Conditions & prevention | every route diversion is faster and its sums check | HARD | PASS | 22 route diversions |
 | 68 | 16 Conditions & prevention | every spoken voice line uses only numbers from its alert and is short | HARD | PASS | 97 lines |
 | 69 | 16 Conditions & prevention | driving to the conditions does not add collisions in bad weather | TREND | PASS | 2 weather scenarios: collisions 10 -> 3 |
+| 70 | 17 Ambulance priority | no collisions and no deadlocks in any extreme case | HARD | PASS | 5 cases: collisions 0, deadlocks 0 (without: 0 / 81) |
+| 71 | 17 Ambulance priority | every ambulance reaches the end of the ghat | HARD | PASS | 6 ambulances |
+| 72 | 17 Ambulance priority | the first ambulance is faster than without priority | TREND | PASS | back of a slow queue: 758 -> 682 s; behind convoy, oncoming convoy: 1859 -> 621 s; two ambulances face to face: 1492 -> 604 s; back of a busy entrance queue: 2180 -> 806 s; downhill behind 10 vehicles: 536 -> 536 s |
+| 73 | 17 Ambulance priority | every ambulance instruction passes its checker and its voice line | HARD | PASS | 32 instructions |
+| 74 | 17 Ambulance priority | the pseudo ambulance scenarios get no extra collisions | HARD | PASS | 8 scenarios: collisions 0 -> 0 |
